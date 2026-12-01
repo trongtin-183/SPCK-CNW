@@ -1,7 +1,7 @@
 <?php
     session_start();
     if (isset($_SESSION['user_id'])) {
-      header('Location: trangchu.php');
+      header('Location: home.php');
       exit;
     }
     require_once __DIR__ . '/database.php';

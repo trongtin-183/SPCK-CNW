@@ -1,7 +1,7 @@
 <?php
     session_start();
     if (isset($_SESSION['user_id'])) {
-      header('Location: trangchu.php');
+      header('Location: home.php');
       exit;
     }
     require_once __DIR__ . '/database.php';
@@ -27,7 +27,7 @@
             $_SESSION['ho_ten'] = $user['ho_ten'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
-            header('Location: trangchu.php');
+            header('Location: home.php');
             exit;
           }
           $error['login'] = 'Tên đăng nhập hoặc mật khẩu không đúng.';
