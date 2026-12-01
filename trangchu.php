@@ -6,6 +6,6 @@
     <title>Trang chủ</title>
 </head>
 <body>
-    
+    <button type="button" onclick="location.href='logout.php'">Đăng xuất</button>
 </body>
 </html>

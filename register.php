@@ -1,5 +1,9 @@
 <?php
     session_start();
+    if (isset($_SESSION['user_id'])) {
+      header('Location: trangchu.php');
+      exit;
+    }
     require_once __DIR__ . '/database.php';
     $ho_ten = $_POST["ho_ten"] ?? "";
     $username = $_POST["username"] ?? "";

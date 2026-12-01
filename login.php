@@ -1,6 +1,39 @@
 <?php
     session_start();
-
+    if (isset($_SESSION['user_id'])) {
+      header('Location: trangchu.php');
+      exit;
+    }
+    require_once __DIR__ . '/database.php';
+    $username = $_POST["username"] ?? "";
+    $password = $_POST["password"] ?? "";
+    $error = [];
+    if (isset($_POST["btn-login"])) {
+        if (trim($username) === '') {
+            $error['username'] = 'Vui lòng nhập tên đăng nhập.';
+        }
+        if ($password === '') {
+            $error['password'] = 'Vui lòng nhập mật khẩu.';
+        }
+        if (count($error) === 0) {
+          $sql = "SELECT `id`, `username`, `password`, `ho_ten`, `role`, `created_at` FROM `users` WHERE username = ?";
+          $stmt = $con->prepare($sql);
+          $stmt->bind_param('s', $username);
+          $stmt->execute();
+          $user = $stmt->get_result()->fetch_assoc();
+          if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['ho_ten'] = $user['ho_ten'];
+            $_SESSION['username'] = $user['username'];
+            $_SESSION['role'] = $user['role'];
+            header('Location: trangchu.php');
+            exit;
+          }
+          $error['login'] = 'Tên đăng nhập hoặc mật khẩu không đúng.';
+          $stmt->close();       
+        }
+    }
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -24,6 +57,8 @@
     button:hover { background: #2456d1; }
     .switch { margin-top: 20px; color: #6f7d93; text-align: center; font-size: 14px; }
     .back { display: block; margin-top: 17px; color: #6f7d93; text-align: center; font-size: 13px; }
+    input.is-invalid { border-color: #dc3545; }
+    .error-message { margin-top: 5px; color: #dc3545; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -31,15 +66,27 @@
     <a class="logo" href="index.php">IELTS<span>Pathway</span></a>
     <h1>Chào mừng trở lại</h1>
     <p class="intro">Đăng nhập để tiếp tục luyện tập và theo dõi tiến độ.</p>
-
+    <?php if (isset($error['login'])): ?>
+      <p class="error-message"><?= htmlspecialchars($error['login']) ?></p>
+    <?php endif; ?>
     <form action="login.php" method="post">
       <label for="username">Tên đăng nhập</label>
-      <input id="username" name="username" type="text" autocomplete="username" required>
+      <input id="username" name="username" type="text"
+          value="<?= htmlspecialchars($username) ?>"
+          class="<?= isset($error['username']) ? 'is-invalid' : '' ?>">
+      <?php if (isset($error['username'])): ?>
+      <p class="error-message"><?= htmlspecialchars($error['username']) ?></p>
+      <?php endif; ?>
 
       <label for="password">Mật khẩu</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-
-      <button type="submit">Đăng nhập</button>
+      <input id="password" name="password" type="password" minlength="8"
+          class="<?= isset($error['password']) ? 'is-invalid' : '' ?>" value="<?php if (isset($_POST["btn-login"])) {
+              echo $password;
+          } ?>">
+      <?php if (isset($error['password'])): ?>
+      <p class="error-message"><?= htmlspecialchars($error['password']) ?></p>
+      <?php endif; ?>
+      <button type="submit" name="btn-login">Đăng nhập</button>
     </form>
 
     <p class="switch">Chưa có tài khoản? <a href="register.php">Đăng ký</a></p>

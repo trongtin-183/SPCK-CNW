@@ -61,7 +61,7 @@
           <p>NỀN TẢNG LUYỆN THI IELTS TRỰC TUYẾN</p>
           <h1>Chinh phục IELTS<br><span>theo cách của bạn.</span></h1>
           <p>Luyện đủ bốn kỹ năng Nghe, Nói, Đọc, Viết với bài tập, bài thi thử và theo dõi tiến độ.</p>
-          <a class="button primary" href="register.php">Bắt đầu luyện tập</a>
+          <a class="button primary" href="login.php">Bắt đầu luyện tập</a>
         </div>
         <div class="card">
           <p>Tiến độ luyện tập</p><h1>7.5 <small>/ 9.0</small></h1>
