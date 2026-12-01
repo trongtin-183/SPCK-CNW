@@ -1,4 +1,6 @@
 <?php
-    $con = new mysqli("localhost", "root", "", "nhom2") or die("không kết nối được")
-
+    $con = new mysqli("localhost", "root", "", "nhom2");
+    if ($con->connect_error) {
+        die("Không kết nối được database: " . $con->connect_error);
+    }
 ?>

@@ -5,6 +5,7 @@
     $username = $_POST["username"] ?? "";
     $password = $_POST["password"] ?? "";
     $confirm_password = $_POST["confirm_password"] ?? "";
+    $error = [];
     if (isset($_POST["btn-register"])) {
         if (trim($ho_ten) === '') {
             $error['ho_ten'] = 'Vui lòng nhập đầy đủ họ và tên.';
@@ -13,15 +14,42 @@
         if (trim($username) === '') {
             $error['username'] = 'Vui lòng nhập tên đăng nhập.';
         }
-
         if ($password === '') {
             $error['password'] = 'Vui lòng nhập mật khẩu.';
         }
-
+        
         if ($confirm_password === '') {
             $error['confirm_password'] = 'Vui lòng xác nhận lại mật khẩu.';
         } elseif ($password !== $confirm_password) {
             $error['confirm_password'] = 'Mật khẩu chưa chính xác.';
+        }
+        if (count($error) === 0) {
+            $sql = "SELECT id FROM users WHERE username = ?";
+            $check = $con->prepare($sql);
+            $check->bind_param("s", $username);
+            $check->execute();
+            $check->store_result();
+
+            if ($check->num_rows > 0) {
+                $error['username'] = "Tên đăng nhập này đã được sử dụng.";
+            }
+
+            $check->close();
+        }
+        if (count($error) == 0) {
+            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+            $sql = "INSERT INTO `users` (`username`, `password`, `ho_ten`, `role`)
+                    VALUES (?, ?, ?, ?)";
+
+            $stmt = $con->prepare($sql);
+            $stmt->bind_param("ssss", $username, $hashedPassword, $ho_ten, $role);
+
+            $role = "student";
+            if ($stmt->execute()) {
+                $success = "Đăng ký thành công. Bạn có thể đăng nhập.";
+            } else {
+                $error['general'] = "Không thể đăng ký tài khoản.";
+            }
         }
     }
 ?>
@@ -49,6 +77,15 @@
     .back { display: block; margin-top: 16px; color: #6f7d93; text-align: center; font-size: 13px; }
     input.is-invalid { border-color: #dc3545; }
     .error-message { margin-top: 5px; color: #dc3545; font-size: 13px; }
+    .success-message {
+        margin-bottom: 16px;
+        padding: 12px 14px;
+        color: #176b45;
+        background: #e8f7ef;
+        border: 1px solid #b9e5cc;
+        border-radius: 8px;
+        font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -56,17 +93,22 @@
     <a class="logo" href="index.php">IELTS<span>Pathway</span></a>
     <h1>Tạo tài khoản</h1>
     <p class="intro">Đăng ký để bắt đầu luyện thi IELTS trực tuyến.</p>
-
+    <?php if (!empty($success)): ?>
+        <div class="success-message">
+            <?= htmlspecialchars($success) ?>
+            <a href="login.php">Đăng nhập</a>
+        </div>
+    <?php endif; ?>
     <form action="register.php" method="post">
         <label for="ho_ten">Họ và tên</label>
-        <input id="ho_ten" name="ho_ten" type="text" autocomplete="name"
+        <input id="ho_ten" name="ho_ten" type="text"
             value="<?= htmlspecialchars($ho_ten) ?>"
             class="<?= isset($error['ho_ten']) ? 'is-invalid' : '' ?>">
         <?php if (isset($error['ho_ten'])): ?>
         <p class="error-message"><?= htmlspecialchars($error['ho_ten']) ?></p>
         <?php endif; ?>
         <label for="username">Tên đăng nhập</label>
-        <input id="username" name="username" type="text" autocomplete="username"
+        <input id="username" name="username" type="text"
             value="<?= htmlspecialchars($username) ?>"
             class="<?= isset($error['username']) ? 'is-invalid' : '' ?>">
         <?php if (isset($error['username'])): ?>
@@ -74,15 +116,19 @@
         <?php endif; ?>
 
         <label for="password">Mật khẩu</label>
-        <input id="password" name="password" type="password" minlength="8" autocomplete="new-password"
-            class="<?= isset($error['password']) ? 'is-invalid' : '' ?>">
+        <input id="password" name="password" type="password" minlength="8"
+            class="<?= isset($error['password']) ? 'is-invalid' : '' ?>" value="<?php if (isset($_POST["btn-register"])) {
+                echo $password;
+            } ?>">
         <?php if (isset($error['password'])): ?>
         <p class="error-message"><?= htmlspecialchars($error['password']) ?></p>
         <?php endif; ?>
 
         <label for="confirm_password">Nhập lại mật khẩu</label>
-        <input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password"
-            class="<?= isset($error['confirm_password']) ? 'is-invalid' : '' ?>">
+        <input id="confirm_password" name="confirm_password" type="password" minlength="8"
+            class="<?= isset($error['confirm_password']) ? 'is-invalid' : '' ?>" value="<?php if (isset($_POST["btn-register"])) {
+                echo $confirm_password;
+            } ?>">
         <?php if (isset($error['confirm_password'])): ?>
         <p class="error-message"><?= htmlspecialchars($error['confirm_password']) ?></p>
         <?php endif; ?>
