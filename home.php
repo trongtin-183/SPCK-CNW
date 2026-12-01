@@ -1,84 +1,174 @@
 <?php
 session_start();
-
+require_once __DIR__ . '/database.php';
+// Kiểm tra nếu chưa đăng nhập thì thoát
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
 
 $role = $_SESSION['role'] ?? '';
-$fullName = $_SESSION['ho_ten'] ?? 'Giảng viên';
+$ho_ten = $_SESSION['ho_ten'];
 
-if (!in_array($role, ['teacher', 'student'], true)) {
-    http_response_code(403);
-    exit('Tài khoản không có quyền truy cập.');
-}
+//Đếm tổng số sinh viên
+$sql = "SELECT COUNT(*) AS total FROM users WHERE role = 'student'";
+$result = $con->query($sql);
+$studentCount = (int) $result->fetch_assoc()['total'];
+
+//Danh sách tài khoản sinh viên
+$studentResult = $con->query(
+    "SELECT id, ho_ten, username, created_at
+     FROM users
+     WHERE role = 'student'
+     ORDER BY created_at DESC"
+);
+
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Trang chủ | IELTS Pathway</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; color: #26344d; background: #f5f7fb; }
-    a { color: inherit; text-decoration: none; }
-    .layout { min-height: 100vh; display: grid; grid-template-columns: 245px 1fr; }
-    .sidebar { padding: 25px 16px; color: #dce5f5; background: #132542; }
-    .logo { display: block; margin: 0 10px 35px; color: white; font-size: 20px; font-weight: 800; }
-    .logo span { color: #79a0ff; }
-    .nav-title { margin: 22px 10px 10px; color: #8fa1bd; font-size: 11px; font-weight: bold; text-transform: uppercase; }
-    .nav a { display: block; margin: 5px 0; padding: 12px 11px; border-radius: 8px; font-size: 14px; }
-    .nav a:hover, .nav a.active { color: white; background: #263b5d; }
-    .sidebar-bottom { margin-top: 35px; padding-top: 18px; border-top: 1px solid #344765; }
-    .sidebar-bottom a { display: block; padding: 11px; font-size: 14px; }
-    .main { min-width: 0; }
-    .topbar { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: white; border-bottom: 1px solid #e8edf4; }
-    .topbar h1 { color: #132542; font-size: 20px; }
-    .user { color: #59677d; font-size: 14px; }
-    .content { max-width: 1250px; margin: auto; padding: 30px 32px; }
-    .welcome { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
-    .welcome h2 { margin-bottom: 6px; color: #132542; font-size: 26px; }
-    .welcome p, .muted { color: #77849a; font-size: 14px; }
-    .button { display: inline-block; padding: 11px 15px; border-radius: 8px; color: white; background: #3569e8; font-size: 13px; font-weight: bold; }
-    .button:hover { background: #2456d1; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
-    .stat, .panel { padding: 20px; background: white; border: 1px solid #e9edf4; border-radius: 12px; }
-    .stat span { color: #77849a; font-size: 13px; }
-    .stat strong { display: block; margin-top: 10px; color: #132542; font-size: 26px; }
-    .grid { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 18px; }
-    .panel h3 { margin-bottom: 16px; color: #132542; font-size: 17px; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 13px 10px; border-bottom: 1px solid #edf0f5; text-align: left; white-space: nowrap; }
-    th { color: #748198; font-weight: 600; }
-    .empty { padding: 25px 10px; color: #8994a6; text-align: center; }
-    .actions { display: grid; gap: 10px; }
-    .action-link { display: block; padding: 14px; border: 1px solid #e8edf5; border-radius: 9px; }
-    .action-link:hover { border-color: #aabfff; background: #f8faff; }
-    .action-link strong { display: block; margin-bottom: 4px; color: #263b61; font-size: 14px; }
-    .action-link span { color: #78859a; font-size: 12px; }
-    .profile { margin-top: 18px; }
-    .profile-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #edf0f5; font-size: 13px; }
-    .profile-row span { color: #78859a; }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 200px 1fr; }
-      .grid { grid-template-columns: 1fr; }
-      .content { padding: 24px 20px; }
-    }
-    @media (max-width: 650px) {
-      .layout { display: block; }
-      .sidebar { padding: 15px; }
-      .logo { margin: 3px 8px 14px; }
-      .nav { display: flex; overflow-x: auto; gap: 5px; }
-      .nav-title, .sidebar-bottom { display: none; }
-      .nav a { flex: 0 0 auto; }
-      .topbar { height: 60px; padding: 0 18px; }
-      .stats { grid-template-columns: 1fr; }
-      .welcome { align-items: flex-start; flex-direction: column; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trang chủ | IELTS Pathway</title>
+
+<style>
+:root {
+  --navy: #142544;
+  --blue: #526df5;
+  --purple: #8a5cf6;
+  --text: #24324a;
+  --muted: #8490a5;
+  --line: #edf0f6;
+  --bg: #f6f7fc;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; color: var(--text); background: var(--bg); }
+a { color: inherit; text-decoration: none; }
+button, a { -webkit-tap-highlight-color: transparent; }
+.layout { min-height: 100vh; display: grid; grid-template-columns: 255px 1fr; }
+
+/* Sidebar */
+.sidebar {
+  position: sticky; top: 0; height: 100vh; padding: 25px 16px;
+  color: #dbe3f2; background: var(--navy);
+}
+.logo { display: block; margin: 4px 10px 38px; color: white; font-size: 21px; font-weight: 800; }
+.logo span { color: #93a7ff; }
+.nav-label { margin: 22px 10px 9px; color: #8190aa; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; }
+.nav a {
+  display: flex; align-items: center; gap: 12px; margin: 4px 0; padding: 12px;
+  border: 1px solid transparent; border-radius: 10px; color: #bdc9dc;
+  font-size: 13px; transition: .22s ease;
+}
+.nav a:hover { color: white; background: #ffffff12; transform: translateX(3px); }
+.nav a.active { color: white; background: linear-gradient(110deg, #526df5, #795cf4); box-shadow: 0 8px 22px #526df54a; }
+.nav-icon { width: 20px; text-align: center; font-size: 16px; }
+.sidebar-bottom { position: absolute; right: 16px; bottom: 20px; left: 16px; padding-top: 13px; border-top: 1px solid #ffffff1c; }
+.sidebar-bottom a { display: block; padding: 11px 12px; color: #c8d2e2; font-size: 13px; transition: .2s; }
+.sidebar-bottom a:hover { color: white; transform: translateX(3px); }
+
+/* Main */
+.main { min-width: 0; }
+.topbar {
+  height: 75px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 35px; background: #ffffffd9; border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+}
+.topbar-title { color: var(--navy); font-size: 15px; font-weight: 700; }
+.user-chip { display: flex; align-items: center; gap: 10px; color: #58657c; font-size: 13px; }
+.avatar { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: white; background: linear-gradient(135deg, #526df5, #9a65f5); font-weight: 700; }
+.content { max-width: 1320px; margin: auto; padding: 32px 35px 45px; animation: fadeUp .55s ease both; }
+
+/* Welcome banner */
+.welcome {
+  position: relative; overflow: hidden; display: flex; align-items: center;
+  justify-content: space-between; gap: 25px; margin-bottom: 23px; padding: 30px;
+  border-radius: 18px; color: white;
+  background: linear-gradient(115deg, #415fe8 0%, #6b5cec 58%, #9a5bea 100%);
+  box-shadow: 0 15px 35px #5e64df33;
+}
+.welcome::before, .welcome::after { content: ""; position: absolute; border-radius: 50%; background: #ffffff12; }
+.welcome::before { width: 230px; height: 230px; top: -125px; right: 15%; }
+.welcome::after { width: 145px; height: 145px; right: -30px; bottom: -90px; }
+.welcome-copy, .welcome-action { position: relative; z-index: 1; }
+.welcome-tag { margin-bottom: 10px; color: #e2e7ff; font-size: 11px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; }
+.welcome h1 { margin: 0 0 9px; font-size: clamp(24px, 3vw, 31px); }
+.welcome p { margin: 0; color: #e7eaff; font-size: 13px; }
+.primary-button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px;
+  border-radius: 10px; color: #4e5cdb; background: white; font-size: 12px;
+  font-weight: 800; box-shadow: 0 7px 18px #26327d29; transition: .2s;
+}
+.primary-button:hover { transform: translateY(-3px); box-shadow: 0 11px 22px #26327d40; }
+
+/* Statistic cards */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 19px; }
+.stat-card {
+  display: flex; align-items: center; gap: 15px; padding: 19px;
+  border: 1px solid var(--line); border-radius: 15px; background: white;
+  box-shadow: 0 5px 16px #25375a06; transition: .25s;
+  animation: fadeUp .55s ease both;
+}
+.stat-card:nth-child(2) { animation-delay: .08s; }
+.stat-card:nth-child(3) { animation-delay: .16s; }
+.stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px #25375a10; }
+.stat-icon { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 13px; font-size: 19px; }
+.icon-blue { color: #526df5; background: #edf0ff; }
+.icon-orange { color: #ed9a3c; background: #fff4e6; }
+.icon-green { color: #20a47a; background: #e9f8f2; }
+.stat-label { color: var(--muted); font-size: 12px; }
+.stat-number { margin-top: 5px; color: var(--navy); font-size: 22px; font-weight: 800; }
+
+/* Panels */
+.columns { display: grid; grid-template-columns: 1.25fr .85fr; gap: 18px; }
+.panel { padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: white; box-shadow: 0 5px 16px #25375a06; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
+.panel-heading h2 { margin: 0; color: var(--navy); font-size: 15px; }
+.text-link { color: var(--blue); font-size: 12px; font-weight: 700; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { padding: 11px 9px; color: #8a95a8; border-bottom: 1px solid var(--line); text-align: left; font-weight: 600; }
+td { padding: 13px 9px; border-bottom: 1px solid #f1f3f7; white-space: nowrap; }
+.empty { padding: 30px 10px; color: #9aa4b5; text-align: center; white-space: normal; }
+.quick-actions { display: grid; gap: 10px; }
+.action-card {
+  display: flex; align-items: center; gap: 12px; padding: 13px;
+  border: 1px solid #edf0f6; border-radius: 11px; transition: .22s;
+}
+.action-card:hover { border-color: #cbd4ff; background: #fafbff; transform: translateY(-2px); }
+.action-icon { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 11px; color: #536cf0; background: #eef0ff; font-size: 17px; }
+.action-card strong { display: block; margin-bottom: 4px; color: #34425b; font-size: 12px; }
+.action-card small { color: #8b96a9; font-size: 11px; }
+.profile-mini { display: flex; align-items: center; gap: 12px; margin-top: 15px; padding: 14px; border-radius: 12px; background: #f7f8fc; }
+.profile-mini .avatar { flex: 0 0 38px; }
+.profile-mini strong { display: block; color: #35435a; font-size: 12px; }
+.profile-mini small { color: #8994a7; font-size: 11px; }
+.student-empty { min-height: 100vh; display: flex; justify-content: flex-end; padding: 22px; }
+.logout-button { height: fit-content; padding: 11px 16px; border-radius: 9px; color: white; background: #526df5; font-size: 13px; font-weight: 700; transition: .2s; }
+.logout-button:hover { background: #4059dc; transform: translateY(-2px); }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (max-width: 950px) {
+  .layout { grid-template-columns: 215px 1fr; }
+  .columns { grid-template-columns: 1fr; }
+  .content { padding: 25px 20px; }
+  .topbar { padding: 0 20px; }
+}
+@media (max-width: 650px) {
+  .layout { display: block; }
+  .sidebar { position: static; height: auto; padding: 14px; }
+  .logo { margin: 3px 8px 13px; }
+  .nav { display: flex; gap: 5px; overflow-x: auto; }
+  .nav-label, .sidebar-bottom { display: none; }
+  .nav a { flex: 0 0 auto; padding: 10px; }
+  .nav-icon { display: none; }
+  .topbar { height: 60px; }
+  .stats { grid-template-columns: 1fr; }
+  .welcome { align-items: flex-start; flex-direction: column; padding: 24px; }
+  .content { padding: 18px 14px 30px; }
+}
+</style>
 </head>
 <body>
 
@@ -86,91 +176,108 @@ if (!in_array($role, ['teacher', 'student'], true)) {
 <div class="layout">
   <aside class="sidebar">
     <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
-
     <nav class="nav">
-      <p class="nav-title">Tổng quan</p>
-      <a class="active" href="home.php">Trang chủ</a>
+      <div class="nav-label">Tổng quan</div>
+      <a class="active" href="home.php"><span class="nav-icon">⌂</span>Trang chủ</a>
 
-      <p class="nav-title">Quản lý học viên</p>
-      <a href="teacher/students.php">Danh sách sinh viên</a>
-      <a href="teacher/history.php">Lịch sử thi và luyện tập</a>
-      <a href="teacher/results.php">Điểm và kết quả</a>
+      <div class="nav-label">Học viên</div>
+      <a href="teacher/students.php"><span class="nav-icon">♙</span>Quản lý sinh viên</a>
+      <a href="teacher/history.php"><span class="nav-icon">◷</span>Lịch sử thi và luyện tập</a>
+      <a href="teacher/results.php"><span class="nav-icon">▤</span>Điểm và kết quả</a>
 
-      <p class="nav-title">Kỳ thi</p>
-      <a href="teacher/exams.php?type=practice">Kỳ thi thử</a>
-      <a href="teacher/exams.php?type=official">Kỳ thi chính thức</a>
+      <div class="nav-label">Kỳ thi</div>
+      <a href="teacher/exams.php?type=practice"><span class="nav-icon">✎</span>Kỳ thi thử</a>
+      <a href="teacher/exams.php?type=official"><span class="nav-icon">◎</span>Kỳ thi chính thức</a>
     </nav>
-
     <div class="sidebar-bottom">
-      <a href="teacher/profile.php">Hồ sơ giảng viên</a>
-      <a href="logout.php">Đăng xuất</a>
+      <a href="teacher/profile.php">⚙ &nbsp; Hồ sơ giảng viên</a>
+      <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <h1>Khu vực giảng viên</h1>
-      <div class="user">Xin chào, <?= htmlspecialchars($fullName) ?></div>
+      <div class="topbar-title">Bảng điều khiển</div>
+      <div class="user-chip">
+        <span class="avatar"><?= htmlspecialchars(mb_substr($ho_ten, 0, 1)) ?></span>
+        <?= htmlspecialchars($ho_ten) ?>
+      </div>
     </header>
 
     <div class="content">
       <section class="welcome">
-        <div>
-          <h2>Tổng quan</h2>
-          <p>Quản lý sinh viên, theo dõi kết quả và tổ chức kỳ thi.</p>
+        <div class="welcome-copy">
+          <div class="welcome-tag">IELTS Pathway · Khu vực giảng viên</div>
+          <h1>Xin chào, <?= htmlspecialchars($ho_ten) ?> 👋</h1>
+          <p>Quản lý học viên, theo dõi tiến độ và tổ chức kỳ thi tại đây.</p>
         </div>
-        <a class="button" href="teacher/exam-create.php">+ Tạo kỳ thi</a>
+        <a class="primary-button" href="teacher/exam-create.php">＋ Tạo kỳ thi</a>
       </section>
 
       <section class="stats">
-        <div class="stat"><span>Tổng số sinh viên</span><strong>—</strong></div>
-        <div class="stat"><span>Bài thi chờ chấm</span><strong>—</strong></div>
-        <div class="stat"><span>Kỳ thi đang mở</span><strong>—</strong></div>
+        <article class="stat-card">
+          <div class="stat-icon icon-blue">♙</div>
+          <div><div class="stat-label">Tổng số sinh viên</div><div class="stat-number"><div class="stat-number"><?= $studentCount ?></div></div></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-orange">◷</div>
+          <div><div class="stat-label">Bài đang chờ chấm</div><div class="stat-number">—</div></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-green">▤</div>
+          <div><div class="stat-label">Kỳ thi đang mở</div><div class="stat-number">—</div></div>
+        </article>
       </section>
 
-      <div class="grid">
+      <div class="columns">
         <section class="panel">
-          <h3>Sinh viên gần đây</h3>
+          <div class="panel-heading">
+            <h2>Sinh viên gần đây</h2>
+            <a class="text-link" href="teacher/students.php">Xem danh sách →</a>
+          </div>
           <div class="table-wrap">
             <table>
-              <thead>
-                <tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Trạng thái</th><th></th></tr>
-              </thead>
+              <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Ngày tạo tài khoản</th></tr></thead>
               <tbody>
-                <tr><td colspan="4" class="empty">Danh sách sinh viên sẽ hiển thị tại đây.</td></tr>
+                <?php if ($studentResult && $studentResult->num_rows > 0): ?>
+                  <?php while ($student = $studentResult->fetch_assoc()): ?>
+                    <tr>
+                      <td><?= htmlspecialchars($student['ho_ten']) ?></td>
+                      <td><?= htmlspecialchars($student['username']) ?></td>
+                      <td><?= htmlspecialchars($student['created_at']) ?></td>
+                    </tr>
+                  <?php endwhile; ?>
+                <?php else: ?>
+                  <tr>
+                    <td colspan="3" class="empty">Chưa có tài khoản sinh viên.</td>
+                  </tr>
+                <?php endif; ?>
               </tbody>
             </table>
           </div>
-          <p class="muted" style="margin-top:14px">
-            <a href="teacher/students.php">Mở danh sách sinh viên →</a>
-          </p>
         </section>
 
         <section class="panel">
-          <h3>Thao tác nhanh</h3>
-          <div class="actions">
-            <a class="action-link" href="teacher/students.php">
-              <strong>Quản lý sinh viên</strong><span>Xem hồ sơ, khóa hoặc mở tài khoản</span>
+          <div class="panel-heading"><h2>Thao tác nhanh</h2></div>
+          <div class="quick-actions">
+            <a class="action-card" href="teacher/students.php">
+              <span class="action-icon">♙</span><span><strong>Quản lý sinh viên</strong><small>Xem hồ sơ, khóa hoặc mở tài khoản</small></span>
             </a>
-            <a class="action-link" href="teacher/exams.php?type=practice">
-              <strong>Tạo kỳ thi thử</strong><span>Tạo bài thi mô phỏng cho sinh viên</span>
+            <a class="action-card" href="teacher/exam-create.php?type=practice">
+              <span class="action-icon">✎</span><span><strong>Tạo kỳ thi thử</strong><small>Tạo bài thi mô phỏng cho học viên</small></span>
             </a>
-            <a class="action-link" href="teacher/exams.php?type=official">
-              <strong>Tạo kỳ thi chính thức</strong><span>Thiết lập kỳ thi và thời gian làm bài</span>
+            <a class="action-card" href="teacher/exam-create.php?type=official">
+              <span class="action-icon">◎</span><span><strong>Tạo kỳ thi chính thức</strong><small>Thiết lập kỳ thi và thời gian làm bài</small></span>
             </a>
-            <a class="action-link" href="teacher/history.php">
-              <strong>Xem lịch sử và điểm</strong><span>Theo dõi các lần thi, luyện tập và kết quả</span>
+            <a class="action-card" href="teacher/history.php">
+              <span class="action-icon">◷</span><span><strong>Lịch sử và điểm</strong><small>Xem bài thi, luyện tập và kết quả</small></span>
             </a>
           </div>
 
-          <div class="profile panel">
-            <h3>Hồ sơ giảng viên</h3>
-            <div class="profile-row"><span>Họ tên</span><strong><?= htmlspecialchars($fullName) ?></strong></div>
-            <div class="profile-row"><span>Vai trò</span><strong>Giảng viên</strong></div>
-            <p class="muted" style="margin-top:13px">
-              <a href="teacher/profile.php">Xem hồ sơ đầy đủ →</a>
-            </p>
-          </div>
+          <a class="profile-mini" href="teacher/profile.php">
+            <span class="avatar"><?= htmlspecialchars(mb_substr($ho_ten, 0, 1)) ?></span>
+            <span><strong><?= htmlspecialchars($ho_ten) ?></strong><small>Hồ sơ giảng viên · Xem chi tiết</small></span>
+          </a>
         </section>
       </div>
     </div>
@@ -178,7 +285,9 @@ if (!in_array($role, ['teacher', 'student'], true)) {
 </div>
 
 <?php elseif ($role === 'student'): ?>
-<main><a href="logout.php">Đăng xuất</a></main>
+<main class="student-empty">
+  <a class="logout-button" href="logout.php">Đăng xuất</a>
+</main>
 <?php endif; ?>
 
 </body>
