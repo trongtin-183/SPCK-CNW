@@ -22,6 +22,7 @@ $studentResult = $con->query(
      WHERE role = 'student'
      ORDER BY created_at DESC"
 );
+//Đếm số bài đã nộp
 
 ?>
 <!DOCTYPE html>
@@ -211,7 +212,7 @@ td { padding: 13px 9px; border-bottom: 1px solid #f1f3f7; white-space: nowrap; }
           <h1>Xin chào, <?= htmlspecialchars($ho_ten) ?> 👋</h1>
           <p>Quản lý học viên, theo dõi tiến độ và tổ chức kỳ thi tại đây.</p>
         </div>
-        <a class="primary-button" href="teacher/exam-create.php">＋ Tạo kỳ thi</a>
+        <a class="primary-button" href="teacher/sessions.php">＋ Tạo kỳ thi</a>
       </section>
 
       <section class="stats">
@@ -222,6 +223,13 @@ td { padding: 13px 9px; border-bottom: 1px solid #f1f3f7; white-space: nowrap; }
         <article class="stat-card">
           <div class="stat-icon icon-orange">◷</div>
           <div><div class="stat-label">Bài đang chờ chấm</div><div class="stat-number">—</div></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-blue">▤</div>
+          <div>
+            <div class="stat-label">Bài đã nộp</div>
+            <div class="stat-number"></div>
+          </div>
         </article>
         <article class="stat-card">
           <div class="stat-icon icon-green">▤</div>
