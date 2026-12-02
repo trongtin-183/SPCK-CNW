@@ -118,7 +118,7 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
 .data-table tbody tr:hover { background: #f8faff; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .question-content { min-width: 220px; max-width: 390px; line-height: 1.5; }
-.question-content span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.question-content span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical;}
 .table-title { color: #263b61; font-weight: 700; }
 .table-subtitle { display: block; margin-top: 4px; color: #909bad; font-size: 11px; }
 .skill-badge { display: inline-block; padding: 5px 9px; border-radius: 30px; color: #526df5; background: #edf0ff; font-size: 10px; font-weight: 700; }
