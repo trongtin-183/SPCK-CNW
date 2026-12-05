@@ -18,7 +18,9 @@ if ($kq) {
     $studentCount = (int) $kq->fetch_assoc()['total'];
 }
 
-$ho_ten = $_SESSION['ho_ten'] ?? 'Giảng viên';
+$ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : 'Thí sinh');
+
+$studentExams = [];
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -43,7 +45,7 @@ a { text-decoration: none; }
 .main { min-width: 0; }
 .topbar { height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #edf0f6; background: white; }
 .topbar strong { color: #142544; font-size: 14px; }
-.user { color: #68758a; font-size: 13px; }
+.user { color: #68758a; font-size: 20px; }
 .content { width: min(1200px, 100%); margin: auto; padding: 30px; animation: fadeUp .45s ease both; }
 .welcome { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 20px; padding: 25px; border-radius: 16px; color: white; background: linear-gradient(115deg, #405de3, #8559e8); box-shadow: 0 12px 28px #5a62de30; }
 .welcome h1 { margin: 0 0 8px; font-size: 25px; }
@@ -62,7 +64,7 @@ a { text-decoration: none; }
 .shortcut:hover { border-color: #cbd4ff; background: #fafbff; transform: translateY(-2px); }
 .shortcut strong { display: block; margin-bottom: 5px; font-size: 13px; }
 .shortcut small { color: #8490a5; font-size: 11px; }
-.student-view { min-height: 100vh; display: flex; justify-content: flex-end; padding: 20px; }
+.student-view { min-height: 100vh; padding: 20px; }
 .logout { padding: 11px 16px; border-radius: 9px; color: white; background: #526df5; font-size: 13px; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -77,10 +79,199 @@ a { text-decoration: none; }
   .welcome { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 450px) { .shortcuts { grid-template-columns: 1fr; } .content { padding: 14px; } }
+
+
+.student-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.student-role {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 20px;
+    color: #526df5;
+    background: #edf0ff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.student-section {
+    margin-top: 25px;
+}
+.student-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 14px;
+    margin-bottom: 13px;
+}
+.student-section-head h2 {
+    margin: 0 0 5px;
+    color: #142544;
+    font-size: 17px;
+}
+.student-section-head p {
+    margin: 0;
+    color: #8490a5;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.student-exam-list {
+    display: grid;
+    gap: 12px;
+}
+.student-exam-card {
+    display: grid;
+    grid-template-columns: minmax(210px, 1.15fr) minmax(260px, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    padding: 18px;
+    border: 1px solid #edf0f6;
+    border-radius: 13px;
+    background: white;
+    box-shadow: 0 5px 15px #25375a07;
+}
+.student-exam-card h3 {
+    margin: 7px 0;
+    color: #142544;
+    font-size: 15px;
+}
+.student-exam-meta {
+    color: #8490a5;
+    font-size: 11px;
+    line-height: 1.8;
+}
+.student-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.student-status.open {
+    color: #218447;
+    background: #e8f7ee;
+}
+.student-status.upcoming {
+    color: #9b6a12;
+    background: #fff5df;
+}
+.student-status.progress {
+    color: #365cc7;
+    background: #eaf0ff;
+}
+.student-status.submitted {
+    color: #69758a;
+    background: #eef1f6;
+}
+.student-exam-facts,
+.student-exam-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.student-exam-facts {
+    margin-bottom: 9px;
+}
+.student-exam-facts span,
+.student-exam-skills span {
+    display: inline-block;
+    padding: 7px 9px;
+    border-radius: 7px;
+    color: #59677e;
+    background: #f5f7fc;
+    font-size: 10px;
+}
+.student-exam-action {
+    text-align: right;
+}
+.student-action {
+    display: inline-block;
+    padding: 10px 13px;
+    border-radius: 8px;
+    color: white;
+    background: #526df5;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+    transition: .2s;
+}
+.student-action:hover {
+    background: #4059dc;
+    transform: translateY(-2px);
+}
+.student-action.secondary {
+    color: #526df5;
+    background: #eef1ff;
+}
+.student-empty {
+    padding: 25px 20px;
+    border: 1px dashed #d9e0eb;
+    border-radius: 12px;
+    background: #fbfcff;
+    text-align: center;
+}
+.student-empty strong {
+    display: block;
+    margin-bottom: 7px;
+    color: #34425b;
+    font-size: 13px;
+}
+.student-empty p {
+    max-width: 650px;
+    margin: 0 auto;
+    color: #8490a5;
+    font-size: 12px;
+    line-height: 1.6;
+}
+.student-welcome-btn {
+    white-space: nowrap;
+}
+@media (max-width: 1050px) {
+    .student-exam-card {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .student-exam-middle {
+        grid-column: 1;
+    }
+    .student-exam-action {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+@media (max-width: 650px) {
+    .student-exam-card {
+        grid-template-columns: 1fr;
+    }
+    .student-exam-middle,
+    .student-exam-action {
+        grid-column: auto;
+        grid-row: auto;
+    }
+    .student-exam-action {
+        text-align: left;
+    }
+    .student-section-head {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .student-welcome-btn {
+        white-space: normal;
+    }
+}
+@media (max-width: 450px) {
+    .student-role {
+        display: none;
+    }
+}
+
 </style>
 </head>
 <body>
-
+/* ===== GIAO DIỆN TRANG giáo viên ===== */
 <?php if ($role === 'teacher'): ?>
 <div class="layout">
   <aside class="sidebar">
@@ -136,10 +327,77 @@ a { text-decoration: none; }
   </main>
 </div>
 
+/* ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== */
+<?php elseif ($role === 'student'): ?>
+
+<div class="layout">
+    <aside class="sidebar">
+        <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
+        <nav class="nav">
+            <p class="nav-label">Tổng quan</p>
+            <a class="active" href="home.php"><span>⌂</span>Trang chủ</a>
+
+            <p class="nav-label">Học tập</p>
+            <a href="luyenTap.php"><span>✎</span>Luyện tập</a>
+
+            <p class="nav-label">Thi chính thức</p>
+            <a href="home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
+            <a href="phongThi.php"><span>▤</span>Phòng thi</a>
+            <a href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
+            <a href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <a href="hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
+            <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <span class="user">
+                Xin chào, <?= htmlspecialchars($ho_ten, ENT_QUOTES, 'UTF-8') ?>
+            </span>
+            <div class="student-top-actions">
+                <span class="student-role">THÍ SINH</span>
+            </div>
+        </header>
+
+        <div class="content">
+            <section class="welcome">
+                <div>
+                    <h1>Chào mừng trở lại, <?= htmlspecialchars($ho_ten, ENT_QUOTES, 'UTF-8') ?> 👋</h1>
+                    <p>Chúc bạn học tập hiệu quả và đạt kết quả tốt trong các kỳ thi IELTS.</p>
+                </div>
+                <a class="btn student-welcome-btn" href="#student-exams">Xem kỳ thi của tôi →</a>
+            </section>
+
+            <section class="student-section" id="student-exams">
+                <div class="student-section-head">
+                    <div>
+                        <h2>Kỳ thi của tôi</h2>
+                        <p>Danh sách tất cả kỳ thi được giảng viên phân công cho bạn.</p>
+                    </div>
+                    <a href="phongThi.php">Đến phòng thi →</a>
+                </div>
+
+                
+                
+            </section>
+        </div>
+    </main>
+</div>
+
 <?php else: ?>
-<main class="student-view">
-  <a class="logout" href="logout.php">Đăng xuất</a>
-</main>
+
+<?php http_response_code(403); ?>
+
+<div class="content">
+    <section class="panel">
+        <h2>Bạn không có quyền truy cập trang này.</h2>
+    </section>
+</div>
+
 <?php endif; ?>
 
 </body>

@@ -17,10 +17,10 @@
         }
         if (count($error) === 0) {
           $sql = "SELECT `id`, `username`, `password`, `ho_ten`, `role`, `created_at` FROM `users` WHERE username = ?";
-          $stmt = $con->prepare($sql);
-          $stmt->bind_param('s', $username);
-          $stmt->execute();
-          $user = $stmt->get_result()->fetch_assoc();
+          $stmt = $con->prepare($sql); //chuẩn bị câu lệnh sql
+          $stmt->bind_param('s', $username); //truyền tên đăng nhập vào dấu ? . s là kí hiệu của chuỗi
+          $stmt->execute();// Thực thi câu lệnh SQL
+          $user = $stmt->get_result()->fetch_assoc(); // Lấy thông tin người dùng dưới dạng mảng kết hợp
           if ($user && password_verify($password, $user['password'])) {
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user['id'];
