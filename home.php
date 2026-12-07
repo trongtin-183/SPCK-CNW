@@ -271,7 +271,7 @@ a { text-decoration: none; }
 </style>
 </head>
 <body>
-/* ===== GIAO DIỆN TRANG giáo viên ===== */
+<!-- ===== GIAO DIỆN TRANG giáo viên =====L -->
 <?php if ($role === 'teacher'): ?>
 <div class="layout">
   <aside class="sidebar">
@@ -327,7 +327,7 @@ a { text-decoration: none; }
   </main>
 </div>
 
-/* ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== */
+<!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH =====L -->
 <?php elseif ($role === 'student'): ?>
 
 <div class="layout">

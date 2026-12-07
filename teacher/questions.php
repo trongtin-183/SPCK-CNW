@@ -189,10 +189,10 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
         <p>Tìm kiếm câu hỏi trong ngân hàng hoặc tạo câu hỏi theo kỹ năng.</p>
 
         <div class="create-buttons">
-          <a class="create-btn" href="question-create.php?skill=listening">＋ Tạo Listening</a>
-          <a class="create-btn reading" href="question-create.php?skill=reading">＋ Tạo Reading</a>
-          <a class="create-btn writing" href="question-create.php?skill=writing">＋ Tạo Writing</a>
-          <a class="create-btn speaking" href="question-create.php?skill=speaking">＋ Tạo Speaking</a>
+          <a class="create-btn" href="question_create.php?skill=listening">＋ Tạo Listening</a>
+          <a class="create-btn reading" href="question_create.php?skill=reading">＋ Tạo Reading</a>
+          <a class="create-btn writing" href="question_create.php?skill=writing">＋ Tạo Writing</a>
+          <a class="create-btn speaking" href="question_create.php?skill=speaking">＋ Tạo Speaking</a>
         </div>
       </section>
 

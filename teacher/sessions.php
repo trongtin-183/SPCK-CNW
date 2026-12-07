@@ -8,8 +8,6 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
 
 require_once __DIR__ . '/../database.php';
 
-
-
 $sessions = [];
 $sessionResult = $con->query(
     "SELECT id, title, start_at, end_at, capacity, status
