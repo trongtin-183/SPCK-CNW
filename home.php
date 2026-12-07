@@ -271,7 +271,8 @@ a { text-decoration: none; }
 </style>
 </head>
 <body>
-<!-- ===== GIAO DIỆN TRANG giáo viên =====L -->
+<!-- ===== GIAO DIỆN TRANG GIÁO VIÊN ===== -->
+
 <?php if ($role === 'teacher'): ?>
 <div class="layout">
   <aside class="sidebar">
@@ -327,9 +328,8 @@ a { text-decoration: none; }
   </main>
 </div>
 
-<!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH =====L -->
+<!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== -->
 <?php elseif ($role === 'student'): ?>
-
 <div class="layout">
     <aside class="sidebar">
         <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
@@ -338,18 +338,18 @@ a { text-decoration: none; }
             <a class="active" href="home.php"><span>⌂</span>Trang chủ</a>
 
             <p class="nav-label">Học tập</p>
-            <a href="luyenTap.php"><span>✎</span>Luyện tập</a>
+            <a href="./student/Luyện tập/luyenTap.php"><span>✎</span>Luyện tập</a>
 
             <p class="nav-label">Thi chính thức</p>
             <a href="home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
-            <a href="phongThi.php"><span>▤</span>Phòng thi</a>
-            <a href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
+            <a href="./student/phongThi.php"><span>▤</span>Phòng thi</a>
+            <a href="./student/ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
             <a href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
 
         <div class="sidebar-bottom">
-            <a href="hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
-            <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
+            <a href="./student/hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
+            <a href="./student/logout.php">⇥ &nbsp; Đăng xuất</a>
         </div>
     </aside>
 
@@ -381,7 +381,7 @@ a { text-decoration: none; }
                     <a href="phongThi.php">Đến phòng thi →</a>
                 </div>
 
-                
+
                 
             </section>
         </div>

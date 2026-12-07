@@ -90,23 +90,23 @@ td{color:#52617a}
 <body>
 <div class="layout">
     <aside class="sidebar">
-        <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
+        <a class="logo" href="../home.php">IELTS<span>Pathway</span></a>
         <nav class="nav">
             <p class="nav-label">Tổng quan</p>
-            <a href="home.php"><span>⌂</span>Trang chủ</a>
+            <a href="../home.php"><span>⌂</span>Trang chủ</a>
 
             <p class="nav-label">Học tập</p>
             <a class="active" href="luyenTap.php"><span>✎</span>Luyện tập</a>
 
             <p class="nav-label">Thi chính thức</p>
-            <a href="home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
+            <a href="../home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
             <a class="" href="phongThi.php"><span>▤</span>Phòng thi</a>
             <a class="" href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
             <a class="" href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
         <div class="sidebar-bottom">
-            <a href="h.php">⚙ &nbsp; Hồ sơ cá nhân</a>
-            <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
+            <a href="hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
+            <a href="../logout.php">⇥ &nbsp; Đăng xuất</a>
         </div>
     </aside>
 
@@ -125,31 +125,30 @@ td{color:#52617a}
                 </div>
             </section>
 
-
             <section class="cards">
                 <article class="card">
                     <div class="skill-mark">L</div>
                     <h3>Listening</h3>
                     <p>Luyện nghe, phát âm thanh và trả lời câu hỏi trắc nghiệm, điền từ hoặc nối đáp án.</p>
-                    <a class="action-link" href="luyenTap.php?skill=listening">Xem bài luyện</a>
+                    <a class="action-link" href="../Luyện tập/L.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">R</div>
                     <h3>Reading</h3>
                     <p>Luyện đọc hiểu, trả lời câu hỏi, lưu đáp án và xem giải thích sau khi nộp.</p>
-                    <a class="action-link" href="luyenTap.php?skill=reading">Xem bài luyện</a>
+                    <a class="action-link" href="../Luyện tập/R.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">W</div>
                     <h3>Writing</h3>
                     <p>Nhập bài viết, theo dõi số từ, lưu bản nháp và gửi bài đến giảng viên chấm.</p>
-                    <a class="action-link" href="luyenTap.php?skill=writing">Xem bài luyện</a>
+                    <a class="action-link" href="../Luyện tập/W.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">S</div>
                     <h3>Speaking</h3>
                     <p>Ghi âm câu trả lời, nghe lại bản ghi và nộp bài để nhận phản hồi.</p>
-                    <a class="action-link" href="luyenTap.php?skill=speaking">Xem bài luyện</a>
+                    <a class="action-link" href="../Luyện tập/S.php">Xem bài luyện</a>
                 </article>
             </section>
 
@@ -163,7 +162,7 @@ td{color:#52617a}
             </section>
 
 
-            <a class="back-link" href="home.php">← Quay về trang chủ</a>
+            <a class="back-link" href="../../home.php">← Quay về trang chủ</a>
         </div>
     </main>
 </div>

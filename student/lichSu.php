@@ -90,23 +90,23 @@ td{color:#52617a}
 <body>
 <div class="layout">
     <aside class="sidebar">
-        <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
+        <a class="logo" href="../home.php">IELTS<span>Pathway</span></a>
         <nav class="nav">
             <p class="nav-label">Tổng quan</p>
-            <a href="home.php"><span>⌂</span>Trang chủ</a>
+            <a href="../home.php"><span>⌂</span>Trang chủ</a>
 
             <p class="nav-label">Học tập</p>
             <a class="" href="luyenTap.php"><span>✎</span>Luyện tập</a>
 
             <p class="nav-label">Thi chính thức</p>
-            <a href="home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
+            <a href="../home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
             <a class="" href="phongThi.php"><span>▤</span>Phòng thi</a>
             <a class="" href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
             <a class="active" href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
         <div class="sidebar-bottom">
             <a href="hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
-            <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
+            <a href="../logout.php">⇥ &nbsp; Đăng xuất</a>
         </div>
     </aside>
 
@@ -166,7 +166,7 @@ td{color:#52617a}
             </section>
 
 
-            <a class="back-link" href="home.php">← Quay về trang chủ</a>
+            <a class="back-link" href="../home.php">← Quay về trang chủ</a>
         </div>
     </main>
 </div>
