@@ -45,26 +45,25 @@ if ($skill === 'listening') {
 }
 
 $hasMaterial = in_array($skill, ['listening', 'reading'], true);
-$skillName = $skills[$skill];
 $errors = [];
 $success = '';
 
 $title = trim($_POST['title'] ?? '');
 $topic = trim($_POST['topic'] ?? '');
-$passage = trim($_POST['passage'] ?? '');
+$content = trim($_POST['content'] ?? '');
 $audioPath = trim($_POST['audio_path'] ?? '');
-$prompt = trim($_POST['prompt'] ?? '');
+$prompt = trim($_POST['prompt'] ?? ''); //Cho Writing và Speaking
 
 $postedRows = $_POST['questions'] ?? [];
 $rows = is_array($postedRows) ? array_values(array_filter($postedRows, 'is_array')) : [];
 $ready = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (isset($_POST['btn-save'])) {
     
 
     if ($hasMaterial) {
         if ($title === '') $errors[] = 'Vui lòng nhập tên bài.';
-        if ($skill === 'reading' && $passage === '') $errors[] = 'Vui lòng nhập nội dung bài đọc.';
+        if ($skill === 'reading' && $content === '') $errors[] = 'Vui lòng nhập nội dung bài đọc.';
         if ($skill === 'listening' && !isset($audioFiles[$audioPath])) $errors[] = 'Vui lòng chọn một tệp nghe có trong danh sách.';
         if (!$rows) $errors[] = 'Mỗi bài đọc hoặc bộ nghe cần ít nhất một câu hỏi.';
 
@@ -139,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         }
     } else {
-        if ($prompt === '') $errors[] = 'Vui lòng nhập đề bài ' . $skillName . '.';
+        if ($prompt === '') $errors[] = 'Vui lòng nhập đề bài ' . $skills[$skill] . '.';
 
         $ready[] = [
             'type' => $skill . '_prompt', 'content' => $prompt,
@@ -151,35 +150,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $con->begin_transaction();
 
         try {
-            $materialId = null;
 
             if ($hasMaterial) {
-                $readingText = $skill === 'reading' ? $passage : null;
+                $readingText = $skill === 'reading' ? $content : null;
                 $listeningFile = $skill === 'listening' ? $audioPath : null;
-                $materialStmt = $con->prepare(
+                $stmt = $con->prepare(
                     'INSERT INTO materials (skill, title, topic, content, audio_path)
                      VALUES (?, ?, ?, ?, ?)'
                 );
-                $materialStmt->bind_param('sssss', $skill, $title, $topic, $readingText, $listeningFile);
-                $materialStmt->execute();
+                $stmt->bind_param('sssss', $skill, $title, $topic, $readingText, $listeningFile);
+                $stmt->execute();
                 $materialId = $con->insert_id;
             }
 
-            $questionStmt = $con->prepare(
+            $stmt = $con->prepare(
                 'INSERT INTO questions (material_id, skill, question_type, content, correct_answer, explanation)
                  VALUES (?, ?, ?, ?, ?, ?)'
             );
-            $optionStmt = null;
 
             foreach ($ready as $q) {
-                $questionStmt->bind_param(
+                $stmt->bind_param(
                     'isssss', $materialId, $skill, $q['type'], $q['content'], $q['answer'], $q['explanation']
                 );
-                $questionStmt->execute();
+                $stmt->execute();
                 $questionId = $con->insert_id;
 
                 foreach ($q['options'] as [$label, $optionText, $isCorrect]) {
-                    $optionStmt ??= $con->prepare(
+                    $optionStmt = $con->prepare(
                         'INSERT INTO question_options (question_id, option_label, option_content, is_correct)
                          VALUES (?, ?, ?, ?)'
                     );
@@ -199,14 +196,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (!$rows) $rows = [[]];
+if (!$rows) $rows = [[]]; //Tránh lỗi foreach không chạy khi không có câu hỏi
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tạo câu hỏi <?= h($skillName) ?> | IELTS Pathway</title>
+<title>Tạo câu hỏi <?= h($skills[$skill]) ?> | IELTS Pathway</title>
 <style>
 * { box-sizing:border-box; }
 body { margin:0; background:#f5f7fc; color:#26344d; font:14px/1.5 Arial,sans-serif; }
@@ -260,7 +257,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
 <div class="layout">
   <aside class="sidebar">
     <a class="logo" href="../home.php">IELTS<span>Pathway</span></a>
-    <nav aria-label="Menu giảng viên">
+    <nav>
       <p class="nav-label">Tổng quan</p>
       <a href="../home.php">⌂ &nbsp; Trang chủ</a>
       <p class="nav-label">Quản lý</p>
@@ -284,7 +281,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
 
     <div class="content">
       <a href="questions.php">← Quay lại</a>
-      <h1>Tạo câu hỏi <?= h($skillName) ?></h1>
+      <h1>Tạo câu hỏi <?= h($skills[$skill]) ?></h1>
 
       <?php if ($success): ?>
         <div class="notice success" role="status"><?= h($success) ?></div>
@@ -301,7 +298,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
           <section class="panel">
             <h2><?= $skill === 'reading' ? 'Bài đọc' : 'Bộ nghe' ?></h2>
             <label>Tên bài
-              <input name="title" value="<?= h($title) ?>" maxlength="100" required>
+              <input name="title" value="<?= h($title) ?>" maxlength="100" >
             </label>
             <label>Chủ đề
               <input name="topic" value="<?= h($topic) ?>" maxlength="100" placeholder="Ví dụ: Education">
@@ -309,11 +306,11 @@ button:hover,.button:hover { transform:translateY(-1px); }
 
             <?php if ($skill === 'reading'): ?>
               <label>Nội dung bài đọc
-                <textarea name="passage" rows="8" required><?= h($passage) ?></textarea>
+                <textarea name="content" rows="8" ><?= h($content) ?></textarea>
               </label>
             <?php else: ?>
               <label for="audioFile">Chọn tệp nghe</label>
-                <select id="audioFile" name="audio_path" required>
+                <select id="audioFile" name="audio_path" >
                     <option value="">-- Chọn tệp nghe --</option>
                     <?php foreach ($audioFiles as $path => $name): ?>
                         <option value="<?= h($path) ?>"
@@ -350,7 +347,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
               </label>
 
               <label>Nội dung câu hỏi
-                <textarea name="questions[<?= $i ?>][content]" rows="2" required><?= h($row['content'] ?? '') ?></textarea>
+                <textarea name="questions[<?= $i ?>][content]" rows="2" ><?= h($row['content'] ?? '') ?></textarea>
               </label>
 
               <div data-block="choices">
@@ -358,12 +355,11 @@ button:hover,.button:hover { transform:translateY(-1px); }
                 <?php foreach (['A', 'B', 'C', 'D'] as $j => $letter): ?>
                   <div class="option">
                     <input class="single" type="radio" name="questions[<?= $i ?>][single]" value="<?= $j ?>"
-                           aria-label="Chọn <?= $letter ?> làm đáp án đúng"
-                           <?= (string) ($row['single'] ?? '') === (string) $j ? 'checked' : '' ?>>
+                          <?= (string) ($row['single'] ?? '') === (string) $j ? 'checked' : '' ?>>
                     <input class="multi" type="checkbox" name="questions[<?= $i ?>][multi][]" value="<?= $j ?>"
-                           aria-label="Đánh dấu <?= $letter ?> đúng" <?= in_array((string) $j, $multi, true) ? 'checked' : '' ?>>
+                          <?= in_array((string) $j, $multi, true) ? 'checked' : '' ?>>
                     <input name="questions[<?= $i ?>][options][]" value="<?= h($row['options'][$j] ?? '') ?>"
-                           aria-label="Nội dung lựa chọn <?= $letter ?>" placeholder="Lựa chọn <?= $letter ?>">
+                          placeholder="Lựa chọn <?= $letter ?>">
                   </div>
                 <?php endforeach; ?>
               </div>
@@ -380,10 +376,10 @@ button:hover,.button:hover { transform:translateY(-1px); }
                   <?php for ($j = 0; $j < max(2, count($left)); $j++): ?>
                     <div class="pair">
                       <input name="questions[<?= $i ?>][left][]" value="<?= h($left[$j] ?? '') ?>"
-                             aria-label="Vế trái" placeholder="Vế trái, ví dụ Anna">
-                      <span aria-hidden="true">↔</span>
+                            placeholder="Vế trái, ví dụ Anna">
+                      <span>↔</span>
                       <input name="questions[<?= $i ?>][right][]" value="<?= h($right[$j] ?? '') ?>"
-                             aria-label="Vế phải" placeholder="Vế phải, ví dụ Music Club">
+                            placeholder="Vế phải, ví dụ Music Club">
                     </div>
                   <?php endfor; ?>
                 </div>
@@ -400,16 +396,16 @@ button:hover,.button:hover { transform:translateY(-1px); }
 
           <div class="buttons">
             <button type="button" id="addQuestion">＋ Thêm câu hỏi cùng bài</button>
-            <button class="primary" type="submit">Lưu bài và câu hỏi</button>
+            <button class="primary" type="submit" name="btn-save">Lưu bài và câu hỏi</button>
           </div>
 
         <?php else: ?>
           <section class="panel">
             <label for="prompt"><?= $skill === 'writing' ? 'Đề bài Writing' : 'Chủ đề và câu hỏi gợi ý Speaking' ?></label>
-            <textarea id="prompt" name="prompt" rows="8" required
+            <textarea id="prompt" name="prompt" rows="8" 
                       placeholder="<?= $skill === 'writing' ? 'Nhập yêu cầu bài viết…' : 'Nhập chủ đề nói và các ý thí sinh cần trình bày…' ?>"><?= h($prompt) ?></textarea>
           </section>
-          <button class="primary" type="submit">Lưu đề bài <?= h($skillName) ?></button>
+          <button class="primary" type="submit" name="btn-save">Lưu đề bài <?= h($skills[$skill]) ?></button>
         <?php endif; ?>
       </form>
     </div>

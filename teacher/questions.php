@@ -6,14 +6,14 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
     exit;
 }
 
+//Danh sách câu hỏi
+$questions = [];
 $sql = "SELECT q.id, q.skill, q.question_type, q.content,
                m.title AS material_title
         FROM questions AS q
         LEFT JOIN materials AS m ON m.id = q.material_id
         ORDER BY q.id DESC";
-
 $result = $con->query($sql);
-$questions = [];
 
 if ($result) {
     while ($row = $result->fetch_assoc()) {
@@ -24,17 +24,21 @@ if ($result) {
 function h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
-
-function skillLabel($skill) {
-    $labels = [
-        'listening' => 'Listening',
-        'reading' => 'Reading',
-        'writing' => 'Writing',
-        'speaking' => 'Speaking'
-    ];
-
-    return $labels[$skill] ?? $skill;
-}
+//Hiển thị
+$skills = [
+    'listening' => 'Listening',
+    'reading'   => 'Reading',
+    'writing'   => 'Writing',
+    'speaking'  => 'Speaking'
+];
+$types = [
+    'multiple_choice' => 'Multiple choice',
+    'multiple_select' => 'Multiple select',
+    'fill_blank'      => 'Fill blank',
+    'matching'        => 'Maching',
+    'writing_prompt'  => 'Writing prompt',
+    'speaking_prompt' => 'Speaking prompt'
+];
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -180,7 +184,7 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
   <main class="main">
     <header class="topbar">
       <strong>Ngân hàng câu hỏi</strong>
-      <span class="user"><?= h($_SESSION['ho_ten'] ?? 'Giảng viên') ?></span>
+      <span class="user"><?= h($_SESSION['ho_ten']) ?></span>
     </header>
 
     <div class="content">
@@ -228,8 +232,8 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
               <?php foreach ($questions as $question): ?>
                 <tr data-skill="<?= h($question['skill']) ?>">
                   <td><?= (int) $question['id'] ?></td>
-                  <td><span class="skill-badge"><?= h(skillLabel($question['skill'])) ?></span></td>
-                  <td class="type-text"><?= h($question['question_type']) ?></td>
+                  <td><span class="skill-badge"><?= h($skills[$question['skill']]) ?></span></td>
+                  <td class="type-text"><?= h($types[$question['question_type']]) ?></td>
                   <td class="question-content"><span><?= h($question['content']) ?></span></td>
                   <td><?= h($question['material_title'] ?? '—') ?></td>
                   <td class="table-actions">
