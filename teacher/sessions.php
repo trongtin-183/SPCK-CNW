@@ -163,10 +163,10 @@ tbody tr:hover { background:#f8faff; }
       <a href="../home.php"><span>⌂</span>Trang chủ</a>
       <p class="nav-label">Quản lý</p>
       <a href="students.php"><span>♙</span>Quản lý sinh viên</a>
-      <a href="submissions.php"><span>▤</span>Bài nộp và chấm điểm</a>
-      <a href="questions.php"><span>☷</span>Quản lý câu hỏi</a>
-      <a href="exams.php"><span>▦</span>Quản lý đề thi</a>
-      <a class="active" aria-current="page" href="sessions.php"><span>◷</span>Quản lý ca thi</a>
+      <a href="submissions.php"><span>▤</span>Luyện tập và chấm điểm</a>
+      <a href="questions.php"><span>☷</span>Ngân hàng câu hỏi</a>
+      <a href="exams.php"><span>▦</span>Ngân hàng đề thi</a>
+      <a class="active" aria-current="page" href="sessions.php"><span>◷</span>Kỳ thi chính thức</a>
     </nav>
     <div class="sidebar-bottom">
       <a href="profile.php">⚙ &nbsp; Hồ sơ giảng viên</a>

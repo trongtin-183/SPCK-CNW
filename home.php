@@ -283,10 +283,10 @@ a { text-decoration: none; }
 
       <p class="nav-label">Quản lý</p>
       <a href="teacher/students.php"><span>♙</span>Quản lý sinh viên</a>
-      <a href="teacher/submissions.php"><span>▤</span>Quản lý bài nộp và chấm điểm</a>
+      <a href="teacher/submissions.php"><span>▤</span>Luyện tập và chấm điểm</a>
       <a href="teacher/questions.php"><span>☷</span>Ngân hàng câu hỏi</a>
       <a href="teacher/exams.php"><span>▦</span>Ngân hàng đề thi</a>
-      <a href="teacher/sessions.php"><span>◷</span>Luyện tập và kỳ thi</a>
+      <a href="teacher/sessions.php"><span>◷</span>Kỳ thi chính thức</a>
     </nav>
 
     <div class="sidebar-bottom">
@@ -319,7 +319,7 @@ a { text-decoration: none; }
         <h2>Truy cập nhanh</h2>
         <div class="shortcuts">
           <a class="shortcut" href="teacher/students.php"><strong>Quản lý sinh viên</strong><small>Xem danh sách và hồ sơ học viên</small></a>
-          <a class="shortcut" href="teacher/submissions.php"><strong>Bài nộp và chấm điểm</strong><small>Mở bài cần chấm, nhập điểm và nhận xét</small></a>
+          <a class="shortcut" href="teacher/submissions.php"><strong>Luyện tập và chấm điểm</strong><small>Mở bài cần chấm, nhập điểm và nhận xét</small></a>
           <a class="shortcut" href="teacher/sessions.php#practice"><strong>Bài luyện tập</strong><small>Xem và tạo bài luyện tập</small></a>
           <a class="shortcut" href="teacher/sessions.php#official"><strong>Kỳ thi chính thức</strong><small>Xem và tạo ca thi</small></a>
         </div>

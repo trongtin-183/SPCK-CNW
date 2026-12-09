@@ -165,10 +165,10 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
 
       <p class="nav-label">Quản lý</p>
       <a href="students.php"><span>♙</span>Quản lý sinh viên</a>
-      <a href="submissions.php"><span>▤</span>Bài nộp và chấm điểm</a>
-      <a class="active" href="questions.php"><span>☷</span>Quản lý câu hỏi</a>
-      <a href="exams.php"><span>▦</span>Quản lý đề thi</a>
-      <a href="sessions.php"><span>◷</span>Luyện tập và ca thi</a>
+      <a href="submissions.php"><span>▤</span>Luyện tập và chấm điểm</a>
+      <a class="active" href="questions.php"><span>☷</span>Ngân hàng câu hỏi</a>
+      <a href="exams.php"><span>▦</span>Ngân hàng đề thi</a>
+      <a href="sessions.php"><span>◷</span>Kỳ thi chính thức</a>
     </nav>
 
     <div class="sidebar-bottom">

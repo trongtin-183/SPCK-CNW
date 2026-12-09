@@ -265,7 +265,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
       <a href="../home.php">⌂ &nbsp; Trang chủ</a>
       <p class="nav-label">Quản lý</p>
       <a href="students.php">Quản lý sinh viên</a>
-      <a href="submissions.php">Bài nộp và chấm điểm</a>
+      <a href="submissions.php">Luyện tập và chấm điểm</a>
       <a class="active" href="questions.php">Quản lý câu hỏi</a>
       <a href="exams.php">Quản lý đề thi</a>
       <a href="sessions.php">Luyện tập và ca thi</a>

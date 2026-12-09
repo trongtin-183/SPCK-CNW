@@ -238,7 +238,7 @@ progress{width:100%;accent-color:#526df5;height:9px}
 
       <p class="nav-label">Quản lý</p>
       <a href="students.php"><span>♙</span>Quản lý sinh viên</a>
-      <a href="submissions.php"><span>▤</span>Bài nộp và chấm điểm</a>
+      <a href="submissions.php"><span>▤</span>Luyện tập và chấm điểm</a>
       <a href="questions.php"><span>☷</span>Quản lý câu hỏi</a>
       <a class="active" aria-current="page" href="exams.php"><span>▦</span>Quản lý đề thi</a>
       <a href="sessions.php"><span>◷</span>Quản lý ca thi</a>
