@@ -1,27 +1,98 @@
 <?php
 session_start();
-
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: ../login.php');
     exit;
 }
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 require_once __DIR__ . '/../database.php';
 
+function h($value) {
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$timezone = new DateTimeZone('Asia/Ho_Chi_Minh');
+$now = new DateTimeImmutable('now', $timezone);
+// Thời lượng mô phỏng tính theo phút. Dùng cùng cấu hình khi viết phần làm bài.
+$sectionMinutes = ['listening' => 30, 'reading' => 60, 'writing' => 60, 'speaking' => 14];
+$duration = array_sum($sectionMinutes);
+$_SESSION['session_create_token'] ??= bin2hex(random_bytes(32));
+$success = $_SESSION['session_create_success'] ?? '';
+unset($_SESSION['session_create_success']);
+
 $sessions = [];
-$sessionResult = $con->query(
-    "SELECT id, title, start_at, end_at, capacity, status
-     FROM exam_sessions
-     ORDER BY start_at DESC"
-);
-if ($sessionResult) {
-    while ($row = $sessionResult->fetch_assoc()) {
-        $sessions[] = $row;
+$listError = '';
+$errors = [];
+$title = $startInput = $capacityInput = '';
+$showForm = isset($_GET['create']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $showForm = true;
+    $title = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
+    $startInput = is_string($_POST['start_at'] ?? null) ? $_POST['start_at'] : '';
+    $capacityInput = is_string($_POST['capacity'] ?? null) ? $_POST['capacity'] : '';
+    $token = $_POST['token'] ?? '';
+    $start = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $startInput)
+        ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $startInput, $timezone)
+        : false;
+    $capacity = filter_var($capacityInput, FILTER_VALIDATE_INT, ['options' => [
+        'min_range' => 1, 'max_range' => 2147483647
+    ]]);
+
+    if (!is_string($token) || !hash_equals($_SESSION['session_create_token'], $token)) {
+        $errors[] = 'Phiên gửi đã hết hạn. Hãy lưu lại từ biểu mẫu này.';
+    }
+    if ($title === '' || mb_strlen($title, 'UTF-8') > 150) {
+        $errors[] = 'Tên ca thi cần từ 1 đến 150 ký tự.';
+    }
+    if (!$start || $start->format('Y-m-d\TH:i') !== $startInput
+        || (int) $start->format('Y') < 1000 || (int) $start->format('Y') > 9999) {
+        $errors[] = 'Vui lòng chọn giờ mở ca hợp lệ.';
+    }
+    if ($capacity === false) {
+        $errors[] = 'Số thí sinh tối đa phải là một số nguyên dương hợp lệ.';
+    }
+
+    if (!$errors) {
+        $startAt = $start->format('Y-m-d H:i:s');
+        $createdBy = (int) $_SESSION['user_id'];
+        try {
+            // Tương thích với bản CSDL cũ còn cột end_at.
+            $hasEndAt = $con->query("SHOW COLUMNS FROM exam_sessions WHERE Field = 'end_at'")->num_rows > 0;
+            if ($hasEndAt) {
+                $endAt = $start->modify("+$duration minutes")->format('Y-m-d H:i:s');
+                $stmt = $con->prepare("INSERT INTO exam_sessions
+                    (title, start_at, end_at, capacity, status, created_by)
+                    VALUES (?, ?, ?, ?, 'scheduled', ?)");
+                $stmt->bind_param('sssii', $title, $startAt, $endAt, $capacity, $createdBy);
+            } else {
+                $stmt = $con->prepare("INSERT INTO exam_sessions
+                    (title, start_at, capacity, status, created_by)
+                    VALUES (?, ?, ?, 'scheduled', ?)");
+                $stmt->bind_param('ssii', $title, $startAt, $capacity, $createdBy);
+            }
+            $stmt->execute();
+            unset($_SESSION['session_create_token']);
+            $_SESSION['session_create_success'] = 'Đã tạo ca thi.';
+            header('Location: sessions.php', true, 303);
+            exit;
+        } catch (mysqli_sql_exception $e) {
+            error_log($e->getMessage());
+            $errors[] = 'Chưa tạo được ca thi. Hãy kiểm tra cấu trúc bảng exam_sessions trong nhật ký PHP.';
+        }
     }
 }
 
-function h($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+try {
+    $result = $con->query("SELECT id, title, start_at, capacity, status
+                           FROM exam_sessions ORDER BY start_at DESC, id DESC");
+    while ($row = $result->fetch_assoc()) {
+        $sessions[] = $row;
+    }
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
+    $listError = 'Chưa tải được danh sách ca thi.';
 }
 ?>
 <!DOCTYPE html>
@@ -29,7 +100,7 @@ function h($value) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Luyện tập và kỳ thi | IELTS Pathway</title>
+<title>Quản lý ca thi | IELTS Pathway</title>
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; font-family: Arial, sans-serif; color: #26344d; background: #f5f7fc; }
@@ -49,36 +120,38 @@ a { text-decoration: none; }
 .topbar strong { color: #142544; font-size: 14px; }
 .user { color: #68758a; font-size: 13px; }
 .content { width: min(1200px, 100%); margin: auto; padding: 28px 30px 45px; animation: fadeUp .45s ease both; }
-.heading { margin-bottom: 20px; }
-.heading h1 { margin: 0 0 7px; color: #142544; font-size: 25px; }
-.heading p { margin: 0; color: #8490a5; font-size: 13px; }
-.section { margin: 18px 0; padding: 19px; border: 1px solid #edf0f6; border-radius: 13px; background: white; box-shadow: 0 5px 15px #25375a07; scroll-margin-top: 20px; }
-.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 15px; }
-.section-head h2 { margin: 0; color: #142544; font-size: 16px; }
-.btn { display: inline-block; padding: 10px 13px; border-radius: 9px; color: white; background: #526df5; font-size: 12px; font-weight: 700; transition: .2s; }
-.btn:hover { transform: translateY(-3px); box-shadow: 0 8px 18px #526df540; }
-.btn.purple { background: #8559e8; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th, td { padding: 13px 11px; border-bottom: 1px solid #f0f2f7; text-align: left; white-space: nowrap; }
-th { color: #8591a5; background: #fbfcfe; font-size: 11px; }
-.badge { display: inline-block; padding: 5px 9px; border-radius: 30px; color: #58677e; background: #eef1f6; font-size: 10px; }
-.badge.active, .badge.open { color: #16805b; background: #e7f7ef; }
-.badge.scheduled { color: #9a6800; background: #fff4d9; }
-.empty { padding: 30px 12px; color: #8994a6; text-align: center; white-space: normal; }
-.actions { display: flex; gap: 12px; }
-.actions a {font-weight: 700; }
-@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-@media (max-width: 800px) { .layout { grid-template-columns: 215px 1fr; } .content { padding: 20px; } }
-@media (max-width: 650px) {
-  .layout { display: block; }
-  .sidebar { position: static; height: auto; }
-  .nav { display: flex; overflow-x: auto; gap: 4px; }
-  .nav-label, .sidebar-bottom { display: none; }
-  .nav a { flex: 0 0 auto; }
-  .section-head { align-items: flex-start; flex-direction: column; }
-}
+
+
+.heading,.form-actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+h1 { margin:0; color:#142544; font-size:25px; }
+h2 { margin:0 0 15px; color:#142544; font-size:17px; }
+.panel { padding:20px; border:1px solid #e8edf5; border-radius:14px; background:white; margin-bottom:16px; box-shadow:0 6px 20px #25375a08; }
+.btn { display:inline-block; padding:11px 15px; border:0; border-radius:9px; color:white; background:linear-gradient(110deg,#526df5,#8559e8); font:700 13px Arial,sans-serif; cursor:pointer; transition:.2s; }
+.btn:hover { transform:translateY(-2px); box-shadow:0 6px 16px #526df540; }
+.secondary { color:#4255b8; background:#edf0ff; }
+.form-fields { display:grid; grid-template-columns:2fr 1.2fr 1fr; gap:12px; }
+label { display:grid; gap:7px; color:#344563; font-size:13px; font-weight:700; }
+input { width:100%; min-width:0; padding:10px; border:1px solid #dfe5f0; border-radius:8px; color:#26344d; background:white; font:inherit; }
+:focus-visible { outline:2px solid #526df5; outline-offset:2px; }
+.form-actions { margin:16px 0 0; justify-content:flex-end; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { padding:14px 12px; border-bottom:1px solid #edf0f6; text-align:left; }
+th { color:#546783; background:#f5f7fc; white-space:nowrap; }
+td:first-child { min-width:155px; overflow-wrap:anywhere; }
+td:not(:first-child) { white-space:nowrap; }
+tbody tr:hover { background:#f8faff; }
+.badge { display:inline-block; border-radius:30px; padding:6px 9px; color:#4b5872; background:#eef1f6; font-size:11px; font-weight:700; }
+.scheduled { color:#875400; background:#fff4d9; }
+.active { color:#136c4b; background:#e4f8ee; }
+.cancelled { color:#9c2d46; background:#fde9ee; }
+.notice { padding:12px; border-radius:9px; background:#e4f8ee; color:#136c4b; font-size:13px; }
+.error { background:#fde9ee; color:#9c2d46; }
+.empty { color:#5c6b83; padding:18px 12px; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:900px) { .layout { grid-template-columns:215px 1fr; } .content { padding:20px; } .form-fields { grid-template-columns:1fr; } }
+@media(max-width:690px) { .layout { display:block; } .sidebar { position:static; height:auto; } .nav,.sidebar-bottom { display:flex; overflow:auto; } .nav-label { display:none; } .nav a,.sidebar-bottom a { flex:none; } .topbar { padding:0 20px; } }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 </style>
 </head>
 <body>
@@ -88,16 +161,12 @@ th { color: #8591a5; background: #fbfcfe; font-size: 11px; }
     <nav class="nav">
       <p class="nav-label">Tổng quan</p>
       <a href="../home.php"><span>⌂</span>Trang chủ</a>
-
       <p class="nav-label">Quản lý</p>
       <a href="students.php"><span>♙</span>Quản lý sinh viên</a>
       <a href="submissions.php"><span>▤</span>Bài nộp và chấm điểm</a>
-
-      <p class="nav-label">Luyện tập</p>
-      <a class="active" href="#practice"><span>✎</span>Luyện tập</a>
-
-      <p class="nav-label">Kỳ thi chính thức</p>
-      <a href="#official"><span>◷</span>Kỳ thi chính thức</a>
+      <a href="questions.php"><span>☷</span>Quản lý câu hỏi</a>
+      <a href="exams.php"><span>▦</span>Quản lý đề thi</a>
+      <a class="active" aria-current="page" href="sessions.php"><span>◷</span>Quản lý ca thi</a>
     </nav>
     <div class="sidebar-bottom">
       <a href="profile.php">⚙ &nbsp; Hồ sơ giảng viên</a>
@@ -107,68 +176,89 @@ th { color: #8591a5; background: #fbfcfe; font-size: 11px; }
 
   <main class="main">
     <header class="topbar">
-      <strong>Quản lý bài luyện tập và kỳ thi</strong>
+      <strong>Quản lý ca thi</strong>
       <span class="user"><?= h($_SESSION['ho_ten'] ?? 'Giảng viên') ?></span>
     </header>
 
+
     <div class="content">
       <div class="heading">
-        <h1>Bài luyện tập và kỳ thi chính thức</h1>
-        <p>Quản lý bài luyện tập tự chọn và lịch tổ chức kỳ thi chính thức.</p>
+        <h1>Danh sách ca thi</h1>
+        <?php if (!$showForm): ?>
+          <a class="btn" href="?create=1#tao-ca">＋ Tạo ca thi</a>
+        <?php endif; ?>
       </div>
 
-      <section class="section" id="practice">
-        <div class="section-head">
-          <h2>Danh sách bài luyện tập</h2>
-          <a class="btn" href="practice-create.php">＋ Tạo bài luyện tập</a>
-        </div>
+      <?php if ($success): ?>
+        <p class="notice" role="status"><?= h($success) ?></p>
+      <?php endif; ?>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Tên bài</th><th>Kỹ năng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr>
-            </thead>
-            <tbody>
-            
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="section" id="official">
-        <div class="section-head">
-          <h2>Ca thi chính thức</h2>
-          <div class="actions">
-            <a class="btn" href="session-create.php">＋ Tạo ca thi</a>
+      <?php if ($showForm): ?>
+      <section class="panel" id="tao-ca">
+        <h2>Tạo ca thi</h2>
+        <?php if ($errors): ?>
+          <ul class="notice error" role="alert">
+            <?php foreach ($errors as $error): ?><li><?= h($error) ?></li><?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+        <form method="post" action="sessions.php#tao-ca">
+          <input type="hidden" name="token" value="<?= h($_SESSION['session_create_token']) ?>">
+          <div class="form-fields">
+            <label>Tên ca thi <input name="title" maxlength="150" value="<?= h($title) ?>" required></label>
+            <label>Giờ mở ca (Việt Nam) <input type="datetime-local" name="start_at" value="<?= h($startInput) ?>" required></label>
+            <label>Số thí sinh tối đa <input type="number" name="capacity" min="1" max="2147483647" value="<?= h($capacityInput) ?>" required></label>
           </div>
-        </div>
+          <div class="form-actions">
+            <a class="btn secondary" href="sessions.php">Hủy</a>
+            <button class="btn" type="submit">Lưu ca thi</button>
+          </div>
+        </form>
+      </section>
+      <?php endif; ?>
 
+      <section class="panel" id="official" aria-label="Ca thi chính thức">
+        <?php if ($listError): ?>
+          <p class="notice error" role="alert"><?= h($listError) ?></p>
+        <?php else: ?>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr><th>Tên ca</th><th>Bắt đầu</th><th>Kết thúc</th><th>Sức chứa</th><th>Trạng thái</th><th>Thao tác</th></tr>
-            </thead>
+            <thead><tr><th scope="col">Tên ca</th><th scope="col">Giờ mở</th><th scope="col">Hạn bắt đầu</th><th scope="col">Giờ kết thúc</th><th scope="col">Sức chứa</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>
-            <?php if ($sessions): ?>
-              <?php foreach ($sessions as $item): ?>
-                <tr>
-                  <td><?= h($item['title']) ?></td>
-                  <td><?= h($item['start_at']) ?></td>
-                  <td><?= h($item['end_at']) ?></td>
-                  <td><?= h($item['capacity']) ?></td>
-                  <td><span class="badge <?= h($item['status']) ?>"><?= h($item['status']) ?></span></td>
-                  <td class="actions">
-                    <a href="session-detail.php?id=<?= (int) $item['id'] ?>">Xem</a>
-                    <a href="session-edit.php?id=<?= (int) $item['id'] ?>">Quản lý</a>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            <?php else: ?>
-              <tr><td colspan="6" class="empty">Chưa có ca thi chính thức nào.</td></tr>
-            <?php endif; ?>
+            <?php foreach ($sessions as $item):
+                $startAt = new DateTimeImmutable($item['start_at'], $timezone);
+                $joinUntil = $startAt->modify('+10 minutes');
+                $endAt = $startAt->modify("+$duration minutes");
+                if (in_array($item['status'], ['cancelled', 'canceled'], true)) {
+                    $label = 'Đã hủy';
+                    $class = 'cancelled';
+                } elseif ($now < $startAt) {
+                    $label = 'Chưa đến giờ';
+                    $class = 'scheduled';
+                } elseif ($now >= $endAt) {
+                    $label = 'Đã kết thúc';
+                    $class = '';
+                } elseif ($now >= $joinUntil) {
+                    $label = 'Đang thi · Hết hạn vào';
+                    $class = 'active';
+                } else {
+                    $label = 'Đang mở vào thi';
+                    $class = 'active';
+                }
+            ?>
+              <tr>
+                <td><strong><?= h($item['title']) ?></strong></td>
+                <td><?= h($startAt->format('H:i d/m/Y')) ?></td>
+                <td><?= h($joinUntil->format('H:i d/m/Y')) ?></td>
+                <td><?= h($endAt->format('H:i d/m/Y')) ?></td>
+                <td><?= (int) $item['capacity'] ?></td>
+                <td><span class="badge <?= h($class) ?>"><?= h($label) ?></span></td>
+              </tr>
+            <?php endforeach; ?>
+            <?php if (!$sessions): ?><tr><td colspan="6" class="empty">Chưa có ca thi nào.</td></tr><?php endif; ?>
             </tbody>
           </table>
         </div>
+        <?php endif; ?>
       </section>
     </div>
   </main>
