@@ -25,21 +25,18 @@ $statusConfig = [
     'in_progress' => [
      'label' => 'Đang làm',
      'class' => 'in-progress',
-     'button' => 'Tiếp tục',
-     'action' => 'continue'],
+     'button' => 'Tiếp tục'],
 
     'completed' => [
      'label' => 'Đã làm',
      'class' => 'completed',
-     'button' => 'Xem lại',
-     'action' => 'review'],
+     'button' => 'Xem lại'],
 
 
     'not_started' => [
      'label' => 'Chưa làm',
      'class' => 'not-started',
-     'button' => 'Bắt đầu',
-     'action' => 'start'],
+     'button' => 'Bắt đầu'],
 ];
 
 $counts = ['in_progress' => 0, 'completed' => 0, 'not_started' => 0];
@@ -50,15 +47,22 @@ foreach ($writingLessons as $lesson) {
 }
 
 $selectedLesson = null;
-if (isset($_GET['lesson'])) {
-    $lessonId = filter_input(INPUT_GET, 'lesson', FILTER_VALIDATE_INT);
-    if ($lessonId !== false && $lessonId !== null) {
-        foreach ($writingLessons as $lesson) {
-            if ($lesson['id'] === $lessonId) {
-                $selectedLesson = $lesson;
-                break;
-            }
+$showLesson = isset($_GET['lesson']);
+
+if ($showLesson) {
+    $lessonId = filter_input(INPUT_GET, 'lesson', FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1],
+    ]);
+
+    foreach ($writingLessons as $lesson) {
+        if ($lesson['id'] === $lessonId) {
+            $selectedLesson = $lesson;
+            break;
         }
+    }
+
+    if (!$selectedLesson) {
+        http_response_code(404);
     }
 }
 
@@ -157,7 +161,7 @@ a{color:inherit;text-decoration:none}
             <a  href="S.php"><span>◉</span>Speaking</a>
             <p class="nav-label">Thi chính thức</p>
             <a href="../kiThi.php"><span>▣</span>Kỳ thi của tôi</a>
-            <a href="../phongThi.php"><span>▤</span>Phòng thi</a>
+
             <a href="../ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
             <a href="../lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
@@ -180,6 +184,24 @@ a{color:inherit;text-decoration:none}
                     <p>Danh sách bài luyện viết IELTS. Chọn một đề để bắt đầu hoặc tiếp tục bài viết đang làm.</p>
                 </section>
 
+                <?php if ($showLesson): ?>
+                    <?php if ($selectedLesson): ?>
+                        <?php $status = $statusConfig[$selectedLesson['status']] ?? $statusConfig['not_started']; ?>
+                        <article class="lesson-row">
+                            <div class="lesson-info">
+                                <h2 class="lesson-title"><?= e($selectedLesson['title']) ?></h2>
+                                <p class="lesson-description"><?= e($selectedLesson['description']) ?></p>
+                                <span class="lesson-duration">Thời lượng: <?= e($selectedLesson['duration']) ?></span>
+                                <p class="lesson-description">Nội dung bài luyện đang được chuẩn bị.</p>
+                            </div>
+                            <span class="status <?= e($status['class']) ?>"><?= e($status['label']) ?></span>
+                        </article>
+                    <?php else: ?>
+                        <p role="alert">Không tìm thấy bài luyện này.</p>
+                    <?php endif; ?>
+
+                    <a class="back-link" href="W.php">← Danh sách bài Writing</a>
+                <?php else: ?>
                 <section class="summary" aria-label="Thống kê trạng thái Writing">
                     <div class="summary-item"><span class="summary-dot progress"></span><div><strong><?= (int)$counts['in_progress'] ?></strong><span>Đang làm</span></div></div>
                     <div class="summary-item"><span class="summary-dot done"></span><div><strong><?= (int)$counts['completed'] ?></strong><span>Đã làm</span></div></div>
@@ -202,18 +224,15 @@ a{color:inherit;text-decoration:none}
                                 <span class="lesson-duration">Thời lượng: <?= e($lesson['duration']) ?></span>
                             </div>
                             <span class="status <?= e($status['class']) ?>"><?= e($status['label']) ?></span>
-                            <?php if ($lesson['status'] === 'in_progress'): ?>
-                                <a class="lesson-action" href="<?= e($actionUrl) ?>">Tiếp tục</a>
-                            <?php elseif ($lesson['status'] === 'not_started'): ?>
-                                <a class="lesson-action" href="<?= e($actionUrl) ?>">Bắt đầu</a>
-                            <?php else: ?>
-                                <a class="lesson-action review" href="<?= e($actionUrl) ?>">Xem lại</a>
-                            <?php endif; ?>
+                            <a class="lesson-action<?= $status['class'] === 'completed' ? ' review' : '' ?>"
+                               href="<?= e($actionUrl) ?>"><?= e($status['button']) ?></a>
                         </article>
                     <?php endforeach; ?>
                 
                 </section>
             
+                <?php endif; ?>
+
             <a class="back-link" href="luyenTap.php">← Quay về Luyện tập</a>
         </div>
     </main>

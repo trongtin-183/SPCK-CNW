@@ -227,7 +227,6 @@ INSERT INTO `users` (`id`, `username`, `password`, `ho_ten`, `role`, `created_at
 --
 -- Indexes for dumped tables
 --
-
 --
 -- Indexes for table `exams`
 --

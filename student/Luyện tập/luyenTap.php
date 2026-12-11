@@ -2,7 +2,7 @@
 session_start();
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: index.php');
+    header('Location: ../../login.php');
     exit;
 }
 
@@ -90,23 +90,21 @@ td{color:#52617a}
 <body>
 <div class="layout">
     <aside class="sidebar">
-        <a class="logo" href="../home.php">IELTS<span>Pathway</span></a>
+        <a class="logo" href="../../home.php">IELTS<span>Pathway</span></a>
         <nav class="nav">
             <p class="nav-label">Tổng quan</p>
-            <a href="../home.php"><span>⌂</span>Trang chủ</a>
-
+            <a href="../../home.php"><span>⌂</span>Trang chủ</a>
             <p class="nav-label">Học tập</p>
             <a class="active" href="luyenTap.php"><span>✎</span>Luyện tập</a>
-
             <p class="nav-label">Thi chính thức</p>
-            <a href="../home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
-            <a class="" href="phongThi.php"><span>▤</span>Phòng thi</a>
-            <a class="" href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
-            <a class="" href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
+            <a href="../kiThi.php"><span>▣</span>Kỳ thi của tôi</a>
+
+            <a class="" href="../ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
+            <a class="" href="../lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
         <div class="sidebar-bottom">
-            <a href="hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
-            <a href="../logout.php">⇥ &nbsp; Đăng xuất</a>
+            <a href="../hoSo.php">⚙ &nbsp; Hồ sơ cá nhân</a>
+            <a href="../../logout.php">⇥ &nbsp; Đăng xuất</a>
         </div>
     </aside>
 
@@ -121,7 +119,7 @@ td{color:#52617a}
                 <div>
                     <span class="page-kicker">IELTS PATHWAY · THÍ SINH</span>
                     <h1>Luyện tập độc lập</h1>
-                    <p>Chọn một kỹ năng IELTS để xem bài luyện đang mở. Mỗi lượt luyện có lịch sử riêng và có thể thực hiện ngoài lịch ca thi.</p>
+                    <p>Chọn kỹ năng IELTS để xem danh sách bài luyện.</p>
                 </div>
             </section>
 
@@ -129,39 +127,28 @@ td{color:#52617a}
                 <article class="card">
                     <div class="skill-mark">L</div>
                     <h3>Listening</h3>
-                    <p>Luyện nghe, phát âm thanh và trả lời câu hỏi trắc nghiệm, điền từ hoặc nối đáp án.</p>
-                    <a class="action-link" href="../Luyện tập/L.php">Xem bài luyện</a>
+                    <p>Luyện nghe hiểu và nhận diện thông tin trong bài nghe.</p>
+                    <a class="action-link" href="L.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">R</div>
                     <h3>Reading</h3>
-                    <p>Luyện đọc hiểu, trả lời câu hỏi, lưu đáp án và xem giải thích sau khi nộp.</p>
-                    <a class="action-link" href="../Luyện tập/R.php">Xem bài luyện</a>
+                    <p>Luyện đọc hiểu và tìm ý chính trong đoạn văn.</p>
+                    <a class="action-link" href="R.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">W</div>
                     <h3>Writing</h3>
-                    <p>Nhập bài viết, theo dõi số từ, lưu bản nháp và gửi bài đến giảng viên chấm.</p>
-                    <a class="action-link" href="../Luyện tập/W.php">Xem bài luyện</a>
+                    <p>Luyện triển khai ý và viết bài theo đề IELTS.</p>
+                    <a class="action-link" href="W.php">Xem bài luyện</a>
                 </article>
                 <article class="card">
                     <div class="skill-mark">S</div>
                     <h3>Speaking</h3>
-                    <p>Ghi âm câu trả lời, nghe lại bản ghi và nộp bài để nhận phản hồi.</p>
-                    <a class="action-link" href="../Luyện tập/S.php">Xem bài luyện</a>
+                    <p>Luyện trả lời câu hỏi và trình bày chủ đề IELTS.</p>
+                    <a class="action-link" href="S.php">Xem bài luyện</a>
                 </article>
             </section>
-
-            <section class="panel" style="margin-top:16px">
-                <h2>Tiếp tục lượt luyện</h2>
-                <p class="panel-subtitle">Các lượt luyện độc lập được lưu riêng, không phụ thuộc vào ca thi chính thức.</p>
-                <div class="empty">
-                    <strong>Chưa có lượt luyện nào được hiển thị</strong>
-                    <p>Khi dữ liệu bài luyện và lượt luyện được kết nối, các lượt đang làm hoặc đã nộp sẽ xuất hiện tại đây để bạn tiếp tục hoặc xem lại.</p>
-                </div>
-            </section>
-
-
             <a class="back-link" href="../../home.php">← Quay về trang chủ</a>
         </div>
     </main>

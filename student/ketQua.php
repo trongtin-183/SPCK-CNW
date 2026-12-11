@@ -2,7 +2,7 @@
 session_start();
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: index.php');
+    header('Location: ../login.php');
     exit;
 }
 
@@ -96,11 +96,11 @@ td{color:#52617a}
             <a href="../home.php"><span>⌂</span>Trang chủ</a>
 
             <p class="nav-label">Học tập</p>
-            <a class="" href="luyenTap.php"><span>✎</span>Luyện tập</a>
+            <a class="" href="Luyện%20tập/luyenTap.php"><span>✎</span>Luyện tập</a>
 
             <p class="nav-label">Thi chính thức</p>
-            <a href="../home.php#student-exams"><span>▣</span>Kỳ thi của tôi</a>
-            <a class="" href="phongThi.php"><span>▤</span>Phòng thi</a>
+            <a href="kiThi.php"><span>▣</span>Kỳ thi của tôi</a>
+
             <a class="active" href="ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
             <a class="" href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
         </nav>
@@ -147,4 +147,4 @@ td{color:#52617a}
     </main>
 </div>
 </body>
-</html>
+</html
