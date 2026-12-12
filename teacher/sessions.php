@@ -15,7 +15,7 @@ function h($value) {
 $timezone = new DateTimeZone('Asia/Ho_Chi_Minh');
 $now = new DateTimeImmutable('now', $timezone);
 // Thời lượng mô phỏng tính theo phút. Dùng cùng cấu hình khi viết phần làm bài.
-$sectionMinutes = ['listening' => 30, 'reading' => 60, 'writing' => 60, 'speaking' => 14];
+$sectionMinutes = ['listening' => 40, 'reading' => 40, 'writing' => 60, 'speaking' => 15];
 $duration = array_sum($sectionMinutes);
 $_SESSION['session_create_token'] ??= bin2hex(random_bytes(32));
 $success = $_SESSION['session_create_success'] ?? '';
@@ -30,7 +30,7 @@ $showForm = isset($_GET['create']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $showForm = true;
     $title = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
-    $startInput = is_string($_POST['start_at'] ?? null) ? $_POST['start_at'] : '';
+    $startInput = is_string($_POST['started_at'] ?? null) ? $_POST['started_at'] : '';
     $capacityInput = is_string($_POST['capacity'] ?? null) ? $_POST['capacity'] : '';
     $token = $_POST['token'] ?? '';
     $start = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $startInput)
@@ -56,22 +56,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $startAt = $start->format('Y-m-d H:i:s');
-        $createdBy = (int) $_SESSION['user_id'];
+        $entryDeadlineAt = $start->modify('+10 minutes')->format('Y-m-d H:i:s');
+        $endAt = $start->modify("+$duration minutes")->format('Y-m-d H:i:s');
+
         try {
-            // Tương thích với bản CSDL cũ còn cột end_at.
-            $hasEndAt = $con->query("SHOW COLUMNS FROM exam_sessions WHERE Field = 'end_at'")->num_rows > 0;
-            if ($hasEndAt) {
-                $endAt = $start->modify("+$duration minutes")->format('Y-m-d H:i:s');
-                $stmt = $con->prepare("INSERT INTO exam_sessions
-                    (title, start_at, end_at, capacity, status, created_by)
-                    VALUES (?, ?, ?, ?, 'scheduled', ?)");
-                $stmt->bind_param('sssii', $title, $startAt, $endAt, $capacity, $createdBy);
-            } else {
-                $stmt = $con->prepare("INSERT INTO exam_sessions
-                    (title, start_at, capacity, status, created_by)
-                    VALUES (?, ?, ?, 'scheduled', ?)");
-                $stmt->bind_param('ssii', $title, $startAt, $capacity, $createdBy);
-            }
+            $stmt = $con->prepare(
+                "INSERT INTO exam_sessions (title, started_at, entry_deadline_at, ended_at, capacity, status)
+                 VALUES (?, ?, ?, ?, ?, 'scheduled')"
+            );
+            $stmt->bind_param('ssssi', $title, $startAt, $entryDeadlineAt, $endAt, $capacity);
             $stmt->execute();
             unset($_SESSION['session_create_token']);
             $_SESSION['session_create_success'] = 'Đã tạo ca thi.';
@@ -85,8 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 try {
-    $result = $con->query("SELECT id, title, start_at, capacity, status
-                           FROM exam_sessions ORDER BY start_at DESC, id DESC");
+    $result = $con->query("SELECT id, title, started_at, entry_deadline_at, ended_at, capacity, status
+                           FROM exam_sessions ORDER BY started_at DESC, id DESC");
     while ($row = $result->fetch_assoc()) {
         $sessions[] = $row;
     }
@@ -205,7 +198,7 @@ tbody tr:hover { background:#f8faff; }
           <input type="hidden" name="token" value="<?= h($_SESSION['session_create_token']) ?>">
           <div class="form-fields">
             <label>Tên ca thi <input name="title" maxlength="150" value="<?= h($title) ?>" required></label>
-            <label>Giờ mở ca (Việt Nam) <input type="datetime-local" name="start_at" value="<?= h($startInput) ?>" required></label>
+            <label>Giờ mở ca (Việt Nam) <input type="datetime-local" name="started_at" value="<?= h($startInput) ?>" required></label>
             <label>Số thí sinh tối đa <input type="number" name="capacity" min="1" max="2147483647" value="<?= h($capacityInput) ?>" required></label>
           </div>
           <div class="form-actions">
@@ -225,9 +218,9 @@ tbody tr:hover { background:#f8faff; }
             <thead><tr><th scope="col">Tên ca</th><th scope="col">Giờ mở</th><th scope="col">Hạn bắt đầu</th><th scope="col">Giờ kết thúc</th><th scope="col">Sức chứa</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>
             <?php foreach ($sessions as $item):
-                $startAt = new DateTimeImmutable($item['start_at'], $timezone);
-                $joinUntil = $startAt->modify('+10 minutes');
-                $endAt = $startAt->modify("+$duration minutes");
+                $startAt = new DateTimeImmutable($item['started_at'], $timezone);
+                $joinUntil = new DateTimeImmutable($item['entry_deadline_at'], $timezone);
+                $endAt = new DateTimeImmutable($item['ended_at'], $timezone);
                 if (in_array($item['status'], ['cancelled', 'canceled'], true)) {
                     $label = 'Đã hủy';
                     $class = 'cancelled';

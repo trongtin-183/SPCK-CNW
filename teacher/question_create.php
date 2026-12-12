@@ -1,36 +1,64 @@
 <?php
 session_start();
-require_once __DIR__ . '/../database.php';
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+require_once __DIR__ . '/../database.php';
+
 function h($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return htmlspecialchars(is_string($value) || is_int($value) ? (string) $value : '',
+        ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function fieldText($value) {
+    return is_string($value) ? trim($value) : '';
 }
 
 $skills = [
     'listening' => 'Listening',
-    'reading'   => 'Reading',
-    'writing'   => 'Writing',
-    'speaking'  => 'Speaking'
+    'reading' => 'Reading',
+    'writing' => 'Writing',
+    'speaking' => 'Speaking'
 ];
 
 $types = [
     'multiple_choice' => 'Chọn một đáp án đúng',
     'multiple_select' => 'Chọn nhiều đáp án đúng',
-    'fill_blank'      => 'Điền vào chỗ trống',
-    'matching'        => 'Nối thông tin'
+    'fill_blank' => 'Điền vào chỗ trống',
+    'matching' => 'Nối thông tin'
 ];
 
-$skill = $_GET['skill'] ?? '';
+$skill = fieldText($_GET['skill'] ?? null);
 if (!isset($skills[$skill])) {
     header('Location: questions.php');
     exit;
 }
 
+$hasMaterial = in_array($skill, ['listening', 'reading'], true);
+$questionCount = 10;
+$errors = [];
+$topics = [];
 $audioFiles = [];
+$success = $_SESSION['question_create_success'] ?? '';
+unset($_SESSION['question_create_success']);
+
+try {
+    $con->set_charset('utf8mb4');
+    $result = $con->query("SELECT id, name FROM topics ORDER BY (name = 'Khác'), name");
+    while ($topic = $result->fetch_assoc()) {
+        $topics[(int) $topic['id']] = $topic['name'];
+    }
+    if (!$topics) {
+        $errors[] = 'Bảng topics chưa có chủ đề. Hãy thêm chủ đề trước khi tạo câu hỏi.';
+    }
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
+    $errors[] = 'Chưa tải được danh sách chủ đề.';
+}
+
 if ($skill === 'listening') {
     $audioFolder = __DIR__ . '/../audio';
     $extensions = ['mp3', 'wav', 'ogg', 'm4a'];
@@ -38,40 +66,49 @@ if ($skill === 'listening') {
         $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         if (is_file($file) && in_array($extension, $extensions, true)) {
             $name = basename($file);
-            $audioFiles['audio/' . $name] = $name;
+            $path = 'audio/' . $name;
+            if (mb_strlen($path, 'UTF-8') <= 255) {
+                $audioFiles[$path] = $name;
+            }
         }
     }
     natcasesort($audioFiles);
 }
 
-$hasMaterial = in_array($skill, ['listening', 'reading'], true);
-$errors = [];
-$success = '';
-
-$title = trim($_POST['title'] ?? '');
-$topic = trim($_POST['topic'] ?? '');
-$content = trim($_POST['content'] ?? '');
-$audioPath = trim($_POST['audio_path'] ?? '');
-$prompt = trim($_POST['prompt'] ?? ''); //Cho Writing và Speaking
+$title = fieldText($_POST['title'] ?? null);
+$topicId = filter_var($_POST['topic_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$passage = fieldText($_POST['content'] ?? null);
+$audioPath = fieldText($_POST['audio_path'] ?? null);
+$prompt = fieldText($_POST['prompt'] ?? null);
 
 $postedRows = $_POST['questions'] ?? [];
 $rows = is_array($postedRows) ? array_values(array_filter($postedRows, 'is_array')) : [];
 $ready = [];
 
-if (isset($_POST['btn-save'])) {
-    
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($topics && !isset($topics[$topicId])) {
+        $errors[] = 'Vui lòng chọn một chủ đề trong danh sách.';
+    }
 
     if ($hasMaterial) {
-        if ($title === '') $errors[] = 'Vui lòng nhập tên bài.';
-        if ($skill === 'reading' && $content === '') $errors[] = 'Vui lòng nhập nội dung bài đọc.';
-        if ($skill === 'listening' && !isset($audioFiles[$audioPath])) $errors[] = 'Vui lòng chọn một tệp nghe có trong danh sách.';
-        if (!$rows) $errors[] = 'Mỗi bài đọc hoặc bộ nghe cần ít nhất một câu hỏi.';
+        if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
+            $errors[] = 'Tên bài cần từ 1 đến 200 ký tự.';
+        }
+        if ($skill === 'reading' && $passage === '') {
+            $errors[] = 'Vui lòng nhập nội dung bài đọc.';
+        }
+        if ($skill === 'listening' && !isset($audioFiles[$audioPath])) {
+            $errors[] = 'Vui lòng chọn một tệp nghe có trong danh sách.';
+        }
+        if (count($rows) !== $questionCount || !is_array($postedRows) || count($postedRows) !== $questionCount) {
+            $errors[] = 'Mỗi bộ nghe hoặc bài đọc phải có đúng 10 câu hỏi.';
+        }
 
-        foreach ($rows as $i => $row) {
+        foreach (array_slice($rows, 0, $questionCount) as $i => $row) {
             $prefix = 'Câu ' . ($i + 1) . ': ';
-            $type = trim($row['type'] ?? '');
-            $content = trim($row['content'] ?? '');
-            $explanation = trim($row['explanation'] ?? '');
+            $type = fieldText($row['type'] ?? null);
+            $content = fieldText($row['content'] ?? null);
+            $explanation = fieldText($row['explanation'] ?? null);
             $answer = null;
             $options = [];
 
@@ -79,28 +116,32 @@ if (isset($_POST['btn-save'])) {
                 $errors[] = $prefix . 'dạng câu hỏi không hợp lệ.';
                 continue;
             }
-            if ($content === '') $errors[] = $prefix . 'chưa nhập nội dung.';
+            if ($content === '') {
+                $errors[] = $prefix . 'chưa nhập nội dung.';
+            }
+            if (mb_strlen($explanation, 'UTF-8') > 200) {
+                $errors[] = $prefix . 'giải thích tối đa 200 ký tự.';
+            }
 
             if ($type === 'multiple_choice' || $type === 'multiple_select') {
                 $optionsInput = is_array($row['options'] ?? null) ? $row['options'] : [];
-                $selected = $type === 'multiple_choice'
-                    ? [$row['single'] ?? '']
-                    : ($row['multi'] ?? []);
+                $selected = $type === 'multiple_choice' ? [$row['single'] ?? ''] : ($row['multi'] ?? []);
                 $selected = is_array($selected) ? $selected : [];
 
-                for ($j = 0; $j < 4; $j++) {
-                    $text = $optionsInput[$j] ?? '';
+                foreach (['A', 'B', 'C', 'D'] as $j => $label) {
+                    $text = fieldText($optionsInput[$j] ?? null);
                     $correct = in_array((string) $j, $selected, true);
-
-                    if ($text === '') {
-                        if ($correct) $errors[] = $prefix . 'lựa chọn được đánh dấu đúng đang để trống.';
-                        continue;
+                    if ($text !== '') {
+                        $options[] = [$label, $text, (int) $correct];
+                    } elseif ($correct) {
+                        $errors[] = $prefix . 'phương án được đánh dấu đúng đang để trống.';
                     }
-                    $options[] = [chr(65 + $j), $text, (int) $correct];
                 }
 
                 $correctCount = array_sum(array_column($options, 2));
-                if (count($options) < 2) $errors[] = $prefix . 'cần ít nhất hai lựa chọn.';
+                if (count($options) < 2) {
+                    $errors[] = $prefix . 'cần ít nhất hai phương án có nội dung.';
+                }
                 if ($type === 'multiple_choice' && $correctCount !== 1) {
                     $errors[] = $prefix . 'hãy đánh dấu đúng một đáp án.';
                 }
@@ -108,18 +149,21 @@ if (isset($_POST['btn-save'])) {
                     $errors[] = $prefix . 'hãy đánh dấu ít nhất hai đáp án đúng.';
                 }
             } elseif ($type === 'fill_blank') {
-                $answer = trim($row['answer'] ?? '');
-                if ($answer === '') $errors[] = $prefix . 'chưa nhập đáp án cho chỗ trống.';
+                $answer = fieldText($row['answer'] ?? null);
+                if ($answer === '') {
+                    $errors[] = $prefix . 'chưa nhập đáp án cho chỗ trống.';
+                }
             } else {
-                $left = is_array($row['left'] ?? null) ? $row['left'] : [];
-                $right = is_array($row['right'] ?? null) ? $row['right'] : [];
+                $left = is_array($row['left'] ?? null) ? array_values($row['left']) : [];
+                $right = is_array($row['right'] ?? null) ? array_values($row['right']) : [];
                 $pairs = [];
 
-                foreach ($left as $j => $value) {
-                    $a = $value;
-                    $b = $right[$j] ?? '';
-
-                    if ($a === '' && $b === '') continue;
+                for ($j = 0; $j < max(count($left), count($right)); $j++) {
+                    $a = fieldText($left[$j] ?? null);
+                    $b = fieldText($right[$j] ?? null);
+                    if ($a === '' && $b === '') {
+                        continue;
+                    }
                     if ($a === '' || $b === '') {
                         $errors[] = $prefix . 'cần điền cả hai vế của từng cặp nối.';
                         continue;
@@ -127,56 +171,79 @@ if (isset($_POST['btn-save'])) {
                     $pairs[] = ['left' => $a, 'right' => $b];
                 }
 
-                if (count($pairs) < 2) $errors[] = $prefix . 'cần ít nhất hai cặp nối.';
+                if (count($pairs) < 2) {
+                    $errors[] = $prefix . 'cần ít nhất hai cặp nối.';
+                }
                 $answer = json_encode($pairs, JSON_UNESCAPED_UNICODE);
+                if ($answer === false) {
+                    $errors[] = $prefix . 'không đọc được nội dung cặp nối.';
+                }
+            }
+
+            if (is_string($answer) && strlen($answer) > 65535) {
+                $errors[] = $prefix . 'nội dung đáp án vượt quá dung lượng lưu.';
             }
 
             $ready[] = [
-                'type' => $type, 'content' => $content, 'answer' => $answer,
+                'type' => $type,
+                'content' => $content,
+                'answer' => $answer,
                 'explanation' => $explanation === '' ? null : $explanation,
                 'options' => $options
             ];
         }
     } else {
-        if ($prompt === '') $errors[] = 'Vui lòng nhập đề bài ' . $skills[$skill] . '.';
-
+        if ($prompt === '') {
+            $errors[] = 'Vui lòng nhập đề bài ' . $skills[$skill] . '.';
+        }
         $ready[] = [
-            'type' => $skill . '_prompt', 'content' => $prompt,
-            'answer' => null, 'explanation' => null, 'options' => []
+            'type' => $skill . '_prompt',
+            'content' => $prompt,
+            'answer' => null,
+            'explanation' => null,
+            'options' => []
         ];
     }
 
     if (!$errors) {
-        $con->begin_transaction();
-
+        $transactionStarted = false;
         try {
+            $con->begin_transaction();
+            $transactionStarted = true;
+            $materialId = null;
+            $questionTopicId = $topicId;
 
             if ($hasMaterial) {
-                $readingText = $skill === 'reading' ? $content : null;
+                $readingText = $skill === 'reading' ? $passage : null;
                 $listeningFile = $skill === 'listening' ? $audioPath : null;
-                $stmt = $con->prepare(
-                    'INSERT INTO materials (skill, title, topic, content, audio_path)
+                $materialStmt = $con->prepare(
+                    'INSERT INTO materials (skill, title, topic_id, content, audio_path)
                      VALUES (?, ?, ?, ?, ?)'
                 );
-                $stmt->bind_param('sssss', $skill, $title, $topic, $readingText, $listeningFile);
-                $stmt->execute();
+                $materialStmt->bind_param('ssiss', $skill, $title, $topicId, $readingText, $listeningFile);
+                $materialStmt->execute();
                 $materialId = $con->insert_id;
+                $questionTopicId = null;
             }
 
-            $stmt = $con->prepare(
-                'INSERT INTO questions (material_id, skill, question_type, content, correct_answer, explanation)
-                 VALUES (?, ?, ?, ?, ?, ?)'
+            $questionStmt = $con->prepare(
+                'INSERT INTO questions
+                    (material_id, topic_id, skill, position, question_type, content, correct_answer, explanation)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
             );
+            $optionStmt = null;
 
-            foreach ($ready as $q) {
-                $stmt->bind_param(
-                    'isssss', $materialId, $skill, $q['type'], $q['content'], $q['answer'], $q['explanation']
+            foreach ($ready as $i => $question) {
+                $position = $hasMaterial ? $i + 1 : null;
+                $questionStmt->bind_param(
+                    'iisissss', $materialId, $questionTopicId, $skill, $position,
+                    $question['type'], $question['content'], $question['answer'], $question['explanation']
                 );
-                $stmt->execute();
+                $questionStmt->execute();
                 $questionId = $con->insert_id;
 
-                foreach ($q['options'] as [$label, $optionText, $isCorrect]) {
-                    $optionStmt = $con->prepare(
+                foreach ($question['options'] as [$label, $optionText, $isCorrect]) {
+                    $optionStmt ??= $con->prepare(
                         'INSERT INTO question_options (question_id, option_label, option_content, is_correct)
                          VALUES (?, ?, ?, ?)'
                     );
@@ -186,17 +253,23 @@ if (isset($_POST['btn-save'])) {
             }
 
             $con->commit();
-            $success = 'Đã lưu câu hỏi thành công.';
-            
+            $_SESSION['question_create_success'] = $hasMaterial
+                ? 'Đã lưu bài và đủ 10 câu hỏi.' : 'Đã lưu đề bài ' . $skills[$skill] . '.';
+            header('Location: question_create.php?skill=' . $skill, true, 303);
+            exit;
         } catch (mysqli_sql_exception $e) {
-            $con->rollback();
+            if ($transactionStarted) {
+                $con->rollback();
+            }
             error_log($e->getMessage());
-            $errors[] = 'Chưa lưu được bài. Nội dung bạn vừa nhập vẫn còn trên form.';
+            $errors[] = 'Chưa lưu được bài. Nội dung vừa nhập vẫn còn trên form.';
         }
     }
 }
 
-if (!$rows) $rows = [[]]; //Tránh lỗi foreach không chạy khi không có câu hỏi
+if ($hasMaterial) {
+    $rows = array_pad(array_slice($rows, 0, $questionCount), $questionCount, []);
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -238,7 +311,7 @@ input[type=radio],input[type=checkbox] { width:17px; height:17px; accent-color:#
 button,.button { display:inline-block; padding:10px 14px; border:0; border-radius:8px; background:#edf0ff; color:#354bae; font-weight:700; cursor:pointer; transition:.18s; }
 button:hover,.button:hover { transform:translateY(-1px); }
 .primary { background:#495ed6; color:white; }
-.remove { color:#a13242; background:#fff0f1; }
+button:disabled { cursor:not-allowed; opacity:.55; }
 .notice { margin:12px 0; padding:12px 16px; border-radius:9px; }
 .error { background:#fff0f1; color:#932637; }
 .success { background:#e6f6ed; color:#186443; }
@@ -262,10 +335,10 @@ button:hover,.button:hover { transform:translateY(-1px); }
       <a href="../home.php">⌂ &nbsp; Trang chủ</a>
       <p class="nav-label">Quản lý</p>
       <a href="students.php">Quản lý sinh viên</a>
-      <a href="submissions.php">Luyện tập và chấm điểm</a>
+      <a href="submissions.php">Bài nộp và chấm điểm</a>
       <a class="active" href="questions.php">Quản lý câu hỏi</a>
       <a href="exams.php">Quản lý đề thi</a>
-      <a href="sessions.php">Luyện tập và ca thi</a>
+      <a href="sessions.php">Quản lý ca thi</a>
     </nav>
     <div class="sidebar-bottom">
       <a href="profile.php">Hồ sơ giảng viên</a>
@@ -293,24 +366,30 @@ button:hover,.button:hover { transform:translateY(-1px); }
       <?php endif; ?>
 
       <form method="post" action="?skill=<?= h($skill) ?>">
+        <section class="panel">
+          <label for="topicId">Chủ đề</label>
+          <select id="topicId" name="topic_id" required>
+            <option value="">Chọn một chủ đề</option>
+            <?php foreach ($topics as $id => $name): ?>
+              <option value="<?= $id ?>" <?= $topicId === $id ? 'selected' : '' ?>><?= h($name) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </section>
 
         <?php if ($hasMaterial): ?>
           <section class="panel">
             <h2><?= $skill === 'reading' ? 'Bài đọc' : 'Bộ nghe' ?></h2>
             <label>Tên bài
-              <input name="title" value="<?= h($title) ?>" maxlength="100" >
-            </label>
-            <label>Chủ đề
-              <input name="topic" value="<?= h($topic) ?>" maxlength="100" placeholder="Ví dụ: Education">
+              <input name="title" value="<?= h($title) ?>" maxlength="200" required>
             </label>
 
             <?php if ($skill === 'reading'): ?>
               <label>Nội dung bài đọc
-                <textarea name="content" rows="8" ><?= h($content) ?></textarea>
+                <textarea name="content" rows="8" required><?= h($passage) ?></textarea>
               </label>
             <?php else: ?>
               <label for="audioFile">Chọn tệp nghe</label>
-                <select id="audioFile" name="audio_path" >
+                <select id="audioFile" name="audio_path" required>
                     <option value="">-- Chọn tệp nghe --</option>
                     <?php foreach ($audioFiles as $path => $name): ?>
                         <option value="<?= h($path) ?>"
@@ -327,6 +406,8 @@ button:hover,.button:hover { transform:translateY(-1px); }
             <?php endif; ?>
           </section>
 
+          <h2>Câu hỏi của <?= $skill === 'reading' ? 'bài đọc' : 'bộ nghe' ?></h2>
+          <p class="hint">Nhập đủ 10 câu theo thứ tự hiển thị. Hệ thống lưu cả bộ trong một lần.</p>
           <div id="questionList">
           <?php foreach ($rows as $i => $row): ?>
             <?php
@@ -334,6 +415,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
               $multi = is_array($row['multi'] ?? null) ? $row['multi'] : [];
               $left = is_array($row['left'] ?? null) ? array_values($row['left']) : [];
               $right = is_array($row['right'] ?? null) ? array_values($row['right']) : [];
+              $optionsInput = is_array($row['options'] ?? null) ? $row['options'] : [];
             ?>
             <fieldset class="question">
               <legend>Câu <span class="number"><?= $i + 1 ?></span></legend>
@@ -347,7 +429,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
               </label>
 
               <label>Nội dung câu hỏi
-                <textarea name="questions[<?= $i ?>][content]" rows="2" ><?= h($row['content'] ?? '') ?></textarea>
+                <textarea name="questions[<?= $i ?>][content]" rows="2" required><?= h($row['content'] ?? '') ?></textarea>
               </label>
 
               <div data-block="choices">
@@ -355,10 +437,10 @@ button:hover,.button:hover { transform:translateY(-1px); }
                 <?php foreach (['A', 'B', 'C', 'D'] as $j => $letter): ?>
                   <div class="option">
                     <input class="single" type="radio" name="questions[<?= $i ?>][single]" value="<?= $j ?>"
-                          <?= (string) ($row['single'] ?? '') === (string) $j ? 'checked' : '' ?>>
+                          <?= ($row['single'] ?? '') === (string) $j ? 'checked' : '' ?>>
                     <input class="multi" type="checkbox" name="questions[<?= $i ?>][multi][]" value="<?= $j ?>"
                           <?= in_array((string) $j, $multi, true) ? 'checked' : '' ?>>
-                    <input name="questions[<?= $i ?>][options][]" value="<?= h($row['options'][$j] ?? '') ?>"
+                    <input name="questions[<?= $i ?>][options][]" value="<?= h($optionsInput[$j] ?? '') ?>"
                           placeholder="Lựa chọn <?= $letter ?>">
                   </div>
                 <?php endforeach; ?>
@@ -373,7 +455,7 @@ button:hover,.button:hover { transform:translateY(-1px); }
               <div data-block="pairs">
                 <p class="hint">Mỗi dòng là một cặp đúng. Nhập ít nhất hai cặp.</p>
                 <div class="pairs-list">
-                  <?php for ($j = 0; $j < max(2, count($left)); $j++): ?>
+                  <?php for ($j = 0; $j < max(2, count($left), count($right)); $j++): ?>
                     <div class="pair">
                       <input name="questions[<?= $i ?>][left][]" value="<?= h($left[$j] ?? '') ?>"
                             placeholder="Vế trái, ví dụ Anna">
@@ -387,25 +469,23 @@ button:hover,.button:hover { transform:translateY(-1px); }
               </div>
 
               <label>Giải thích đáp án <small>(không bắt buộc)</small>
-                <textarea name="questions[<?= $i ?>][explanation]" rows="2"><?= h($row['explanation'] ?? '') ?></textarea>
+                <textarea name="questions[<?= $i ?>][explanation]" rows="2" maxlength="200"><?= h($row['explanation'] ?? '') ?></textarea>
               </label>
-              <button class="remove" type="button" data-action="remove">Xóa câu này</button>
             </fieldset>
           <?php endforeach; ?>
           </div>
 
           <div class="buttons">
-            <button type="button" id="addQuestion">＋ Thêm câu hỏi cùng bài</button>
-            <button class="primary" type="submit" name="btn-save">Lưu bài và câu hỏi</button>
+            <button class="primary" type="submit" name="btn-save" <?= $topics ? '' : 'disabled' ?>>Lưu bài và 10 câu hỏi</button>
           </div>
 
         <?php else: ?>
           <section class="panel">
             <label for="prompt"><?= $skill === 'writing' ? 'Đề bài Writing' : 'Chủ đề và câu hỏi gợi ý Speaking' ?></label>
-            <textarea id="prompt" name="prompt" rows="8" 
+            <textarea id="prompt" name="prompt" rows="8" required
                       placeholder="<?= $skill === 'writing' ? 'Nhập yêu cầu bài viết…' : 'Nhập chủ đề nói và các ý thí sinh cần trình bày…' ?>"><?= h($prompt) ?></textarea>
           </section>
-          <button class="primary" type="submit" name="btn-save">Lưu đề bài <?= h($skills[$skill]) ?></button>
+          <button class="primary" type="submit" name="btn-save" <?= $topics ? '' : 'disabled' ?>>Lưu đề bài <?= h($skills[$skill]) ?></button>
         <?php endif; ?>
       </form>
     </div>
@@ -434,9 +514,6 @@ if (audioFile && audioPreview) {
     audioFile.addEventListener('change', previewAudio);
     previewAudio();
 }
-const blankCard = list.querySelector('.question').cloneNode(true);
-let nextIndex = list.children.length;
-
 function updateCard(card) {
   const type = card.querySelector('.type-select').value;
   const isChoice = type === 'multiple_choice' || type === 'multiple_select';
@@ -458,55 +535,21 @@ function updateCard(card) {
   card.querySelector('[data-block="blank"] input').required = type === 'fill_blank';
 }
 
-function refreshNumbers() {
-  const cards = list.querySelectorAll('.question');
-  cards.forEach((card, i) => {
-    card.querySelector('.number').textContent = i + 1;
-    card.querySelector('[data-action="remove"]').hidden = cards.length === 1;
-  });
-}
-
 list.querySelectorAll('.question').forEach(updateCard);
-refreshNumbers();
 
 list.addEventListener('change', event => {
   if (event.target.matches('.type-select')) updateCard(event.target.closest('.question'));
 });
 
 list.addEventListener('click', event => {
-  const button = event.target.closest('[data-action]');
+  const button = event.target.closest('[data-action="pair"]');
   if (!button) return;
-  const card = button.closest('.question');
 
-  if (button.dataset.action === 'remove' && list.children.length > 1) {
-    card.remove();
-    refreshNumbers();
-  }
-  if (button.dataset.action === 'pair') {
-    const pairs = card.querySelector('.pairs-list');
-    const pair = pairs.firstElementChild.cloneNode(true);
-    pair.querySelectorAll('input').forEach(input => input.value = '');
-    pairs.appendChild(pair);
-    pair.querySelector('input').focus();
-  }
-});
-
-document.getElementById('addQuestion').addEventListener('click', () => {
-  const card = blankCard.cloneNode(true);
-  const index = nextIndex++;
-
-  card.querySelectorAll('.pair').forEach((pair, i) => { if (i >= 2) pair.remove(); });
-  card.querySelectorAll('[name]').forEach(input => {
-    input.name = input.name.replace(/^questions\[\d+\]/, `questions[${index}]`);
-    if (input.matches('select')) input.selectedIndex = 0;
-    else if (input.matches('[type="radio"], [type="checkbox"]')) input.checked = false;
-    else input.value = '';
-  });
-
-  list.appendChild(card);
-  updateCard(card);
-  refreshNumbers();
-  card.querySelector('.type-select').focus();
+  const pairs = button.closest('.question').querySelector('.pairs-list');
+  const pair = pairs.firstElementChild.cloneNode(true);
+  pair.querySelectorAll('input').forEach(input => input.value = '');
+  pairs.appendChild(pair);
+  pair.querySelector('input').focus();
 });
 </script>
 <?php endif; ?>

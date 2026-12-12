@@ -42,7 +42,7 @@ if ($studentId) {
     if ($student) {
         $stmt = $con->prepare(
             "SELECT a.id, a.exam_id, a.started_at, a.submitted_at,
-                    a.status, a.score, e.title AS exam_title
+                    a.status, e.title AS exam_title
              FROM attempts AS a
              LEFT JOIN exams AS e ON e.id = a.exam_id
              WHERE a.user_id = ?

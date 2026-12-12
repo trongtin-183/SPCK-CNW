@@ -40,6 +40,9 @@ try {
         }
         if (mb_strlen($new, 'UTF-8') < 8 || strlen($new) > 72 || str_contains($new, "\0")) {
             $errors['new_password'] = 'Dùng ít nhất 8 ký tự và tối đa 72 byte.';
+        } elseif (!isset($errors['form']) && !isset($errors['current_password'])
+            && password_verify($new, $teacher['password'])) {
+            $errors['new_password'] = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
         }
         if ($new !== $confirm || $confirm === '') {
             $errors['confirm_password'] = 'Mật khẩu xác nhận chưa khớp.';

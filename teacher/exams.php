@@ -4,6 +4,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 require_once __DIR__ . '/../database.php';
 
 function h(mixed $value): string {
@@ -12,9 +13,52 @@ function h(mixed $value): string {
 
 $statuses = ['draft'=>'Bản nháp', 'published'=>'Đã xuất bản', 'closed'=>'Đã đóng'];
 $skills = ['listening'=>'Listening', 'reading'=>'Reading', 'writing'=>'Writing', 'speaking'=>'Speaking'];
+$teacherId = (int) $_SESSION['user_id'];
+$_SESSION['exam_status_token'] ??= bin2hex(random_bytes(32));
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['token'] ?? '';
+    $examId = filter_var($_POST['exam_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $action = $_POST['action'] ?? '';
+
+    if (!is_string($token) || !hash_equals($_SESSION['exam_status_token'], $token)) {
+        $_SESSION['exam_list_error'] = 'Phiên gửi biểu mẫu đã thay đổi. Hãy thử lại.';
+    } elseif (!$examId || !in_array($action, ['close', 'to_draft'], true)) {
+        $_SESSION['exam_list_error'] = 'Thao tác hoặc mã đề không hợp lệ.';
+    } else {
+        try {
+            if ($action === 'close') {
+                $stmt = $con->prepare("UPDATE exams SET status = 'closed'
+                                       WHERE id = ? AND created_by = ? AND status = 'published'");
+                $message = 'Đã đóng đề thi. Đề không được cấp cho lượt thi mới.';
+            } else {
+                $stmt = $con->prepare("UPDATE exams SET status = 'draft'
+                                       WHERE id = ? AND created_by = ? AND status NOT IN ('draft', 'published')");
+                $message = 'Đã chuyển đề về bản nháp. Mở bản nháp để kiểm tra và xuất bản lại.';
+            }
+            $stmt->bind_param('ii', $examId, $teacherId);
+            $stmt->execute();
+
+            if ($stmt->affected_rows === 1) {
+                $_SESSION['exam_list_notice'] = $message;
+            } else {
+                $_SESSION['exam_list_error'] = 'Đề đã đổi trạng thái hoặc bạn không có quyền cập nhật.';
+            }
+        } catch (mysqli_sql_exception $e) {
+            error_log($e->getMessage());
+            $_SESSION['exam_list_error'] = 'Chưa đổi được trạng thái đề thi.';
+        }
+    }
+    header('Location: exams.php', true, 303);
+    exit;
+}
+
 $exams = [];
+$notice = $_SESSION['exam_list_notice'] ?? '';
+$actionError = $_SESSION['exam_list_error'] ?? '';
+unset($_SESSION['exam_list_notice'], $_SESSION['exam_list_error']);
 $failed = false;
-$sql = "SELECT e.id, e.title, e.description, e.status, e.created_at, u.ho_ten,
+$sql = "SELECT e.id, e.title, e.description, e.status, e.created_by, u.ho_ten,
                COUNT(q.id) AS total,
                SUM(CASE WHEN q.skill='listening' THEN 1 ELSE 0 END) AS listening,
                SUM(CASE WHEN q.skill='reading' THEN 1 ELSE 0 END) AS reading,
@@ -24,8 +68,8 @@ $sql = "SELECT e.id, e.title, e.description, e.status, e.created_at, u.ho_ten,
         LEFT JOIN users u ON u.id = e.created_by
         LEFT JOIN exam_questions eq ON eq.exam_id = e.id
         LEFT JOIN questions q ON q.id = eq.question_id
-        GROUP BY e.id, e.title, e.description, e.status, e.created_at, u.ho_ten
-        ORDER BY e.created_at DESC, e.id DESC";
+        GROUP BY e.id, e.title, e.description, e.status, e.created_by, u.ho_ten
+        ORDER BY e.id DESC";
 try {
     $result = $con->query($sql);
     if (!$result) throw new RuntimeException($con->error);
@@ -114,6 +158,13 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
 .data-table tbody tr:hover { background: #f8faff; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .table-empty { padding: 36px 14px !important; color: #8994a6 !important; text-align: center; }
+.exam-action { margin: 0; }
+.action-link { display: inline-block; padding: 7px 10px; border: 0; border-radius: 8px; background: #edf0ff; color: #414d9e; font: 700 12px/1.4 Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.action-link:hover { background: #e3e9ff; }
+.action-close { color: #9c244c; background: #ffebef; }
+.action-close:hover { background: #ffdae4; }
+.notice { padding: 12px 16px; border-radius: 10px; background: #e2f8ef; color: #167356; }
+.notice-error { background: #ffebef; color: #9c244c; }
 
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -206,6 +257,13 @@ small { display:block; margin-top:5px; color:#67768e; font-size:12px; line-heigh
         <a class="create-btn" href="exam_create.php">＋ Tạo đề thi</a>
       </section>
 
+      <?php if ($notice): ?>
+        <p class="notice" role="status"><?= h($notice) ?></p>
+      <?php endif; ?>
+      <?php if ($actionError): ?>
+        <p class="notice notice-error" role="alert"><?= h($actionError) ?></p>
+      <?php endif; ?>
+
       <section class="panel">
         <div class="panel-head">
           <h2>Danh sách đề thi <?php if (!$failed): ?><span class="count" id="count" aria-live="polite"><?= count($exams) ?></span><?php endif; ?></h2>
@@ -216,7 +274,6 @@ small { display:block; margin-top:5px; color:#67768e; font-size:12px; line-heigh
               <?php foreach ($statuses as $key => $label): ?>
                 <option value="<?= h($key) ?>"><?= h($label) ?></option>
               <?php endforeach; ?>
-              <option value="unknown">Chưa xác định</option>
             </select>
           </div>
         </div>
@@ -224,12 +281,14 @@ small { display:block; margin-top:5px; color:#67768e; font-size:12px; line-heigh
           <table class="data-table" aria-label="Danh sách đề thi chính thức">
             <thead><tr>
               <th>Mã đề</th><th>Tên đề thi</th><th>Câu hỏi theo kỹ năng</th>
-              <th>Người tạo</th><th>Ngày tạo</th><th>Trạng thái</th>
+              <th>Người tạo</th><th>Trạng thái</th><th>Thao tác</th>
             </tr></thead>
             <tbody>
             <?php foreach ($exams as $exam):
                 $code = 'DE' . str_pad((string)$exam['id'], 3, '0', STR_PAD_LEFT);
-                $status = isset($statuses[$exam['status']]) ? $exam['status'] : 'unknown';
+                $status = (string) $exam['status'];
+                $statusLabel = $statuses[$status] ?? null;
+                $canEdit = (int) $exam['created_by'] === $teacherId;
             ?>
               <tr data-status="<?= h($status) ?>" data-search="<?= h($code.' '.$exam['title'].' '.$exam['ho_ten']) ?>">
                 <td><?= h($code) ?></td>
@@ -246,8 +305,30 @@ small { display:block; margin-top:5px; color:#67768e; font-size:12px; line-heigh
                   <?php endforeach; ?>
                 </div></td>
                 <td class="author"><?= h($exam['ho_ten'] ?? 'Chưa rõ') ?></td>
-                <td><?= date('d/m/Y', strtotime($exam['created_at'])) ?></td>
-                <td><span class="badge <?= h($status) ?>"><?= h($statuses[$status] ?? 'Chưa xác định') ?></span></td>
+                <td>
+                  <?php if ($statusLabel !== null): ?>
+                    <span class="badge <?= h($status) ?>"><?= h($statusLabel) ?></span>
+                  <?php else: ?>
+                    —
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if (!$canEdit): ?>
+                    —
+                  <?php elseif ($status === 'draft'): ?>
+                    <a class="action-link" href="exam_create.php?draft=<?= (int) $exam['id'] ?>">Mở bản nháp</a>
+                  <?php else: ?>
+                    <form class="exam-action" method="post" action="exams.php">
+                      <input type="hidden" name="exam_id" value="<?= (int) $exam['id'] ?>">
+                      <input type="hidden" name="token" value="<?= h($_SESSION['exam_status_token']) ?>">
+                      <?php if ($status === 'published'): ?>
+                        <button class="action-link action-close" type="submit" name="action" value="close">Đóng đề</button>
+                      <?php else: ?>
+                        <button class="action-link" type="submit" name="action" value="to_draft">Chuyển về bản nháp</button>
+                      <?php endif; ?>
+                    </form>
+                  <?php endif; ?>
+                </td>
               </tr>
             <?php endforeach; ?>
             <?php if (!$exams): ?>
