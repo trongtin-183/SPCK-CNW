@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 12, 2026 at 02:14 PM
+-- Generation Time: Dec 15, 2026 at 09:48 AM
 -- Server version: 8.0.30
 -- PHP Version: 8.1.10
 
@@ -29,14 +29,15 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `attempts` (
   `id` int NOT NULL,
-  `student_id` int NOT NULL,
+  `user_id` int NOT NULL,
   `session_id` int DEFAULT NULL,
   `exam_id` int DEFAULT NULL,
   `attempt_type` int NOT NULL,
   `skill` int NOT NULL,
-  `start_at` datetime NOT NULL,
-  `end_at` datetime NOT NULL,
-  `submitted_at` timestamp NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+  `started_at` datetime NOT NULL,
+  `ended_at` datetime NOT NULL,
+  `submitted_at` timestamp NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -97,8 +98,8 @@ CREATE TABLE `attempt_sections` (
   `attempt_id` int NOT NULL,
   `skill` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `duration_minutes` smallint NOT NULL,
-  `start_at` datetime DEFAULT NULL,
-  `end_at` datetime DEFAULT NULL,
+  `started_at` datetime DEFAULT NULL,
+  `ended_at` datetime DEFAULT NULL,
   `submitted_at` int DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -116,6 +117,13 @@ CREATE TABLE `exams` (
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `exams`
+--
+
+INSERT INTO `exams` (`id`, `created_by`, `title`, `description`, `status`) VALUES
+(5, 14, '321', '321', 'published');
+
 -- --------------------------------------------------------
 
 --
@@ -128,6 +136,56 @@ CREATE TABLE `exam_questions` (
   `position` smallint NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `exam_questions`
+--
+
+INSERT INTO `exam_questions` (`exam_id`, `question_id`, `position`) VALUES
+(5, 18, 11),
+(5, 19, 12),
+(5, 20, 13),
+(5, 21, 14),
+(5, 22, 15),
+(5, 23, 16),
+(5, 24, 17),
+(5, 25, 18),
+(5, 26, 19),
+(5, 27, 20),
+(5, 28, 31),
+(5, 29, 32),
+(5, 30, 33),
+(5, 31, 34),
+(5, 32, 35),
+(5, 33, 36),
+(5, 34, 37),
+(5, 35, 38),
+(5, 36, 39),
+(5, 37, 40),
+(5, 38, 42),
+(5, 39, 44),
+(5, 40, 1),
+(5, 41, 2),
+(5, 42, 3),
+(5, 43, 4),
+(5, 44, 5),
+(5, 45, 6),
+(5, 46, 7),
+(5, 47, 8),
+(5, 48, 9),
+(5, 49, 10),
+(5, 50, 21),
+(5, 51, 22),
+(5, 52, 23),
+(5, 53, 24),
+(5, 54, 25),
+(5, 55, 26),
+(5, 56, 27),
+(5, 57, 28),
+(5, 58, 29),
+(5, 59, 30),
+(5, 60, 41),
+(5, 61, 43);
+
 -- --------------------------------------------------------
 
 --
@@ -137,12 +195,21 @@ CREATE TABLE `exam_questions` (
 CREATE TABLE `exam_sessions` (
   `id` int NOT NULL,
   `title` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `start_at` datetime NOT NULL,
+  `started_at` datetime NOT NULL,
   `entry_deadline_at` datetime NOT NULL,
-  `end_at` datetime NOT NULL,
+  `ended_at` datetime NOT NULL,
   `capacity` int NOT NULL,
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `exam_sessions`
+--
+
+INSERT INTO `exam_sessions` (`id`, `title`, `started_at`, `entry_deadline_at`, `ended_at`, `capacity`, `status`) VALUES
+(6, 'Kỳ thi tốt nghiệp', '3345-12-04 16:32:00', '3345-12-04 16:42:00', '3345-12-04 19:07:00', 33, 'scheduled'),
+(7, '32332', '4444-12-31 16:23:00', '4444-12-31 16:33:00', '4444-12-31 18:58:00', 33, 'cancelled'),
+(8, '123', '2026-12-12 22:20:00', '2026-12-12 22:30:00', '2026-12-13 00:55:00', 333, 'scheduled');
 
 -- --------------------------------------------------------
 
@@ -152,7 +219,7 @@ CREATE TABLE `exam_sessions` (
 
 CREATE TABLE `exam_session_registrations` (
   `session_id` int NOT NULL,
-  `student_id` int NOT NULL,
+  `user_id` int NOT NULL,
   `registered_at` timestamp NOT NULL ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -202,6 +269,16 @@ CREATE TABLE `materials` (
   `audio_path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Đường dẫn file nghe'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `materials`
+--
+
+INSERT INTO `materials` (`id`, `skill`, `title`, `topic_id`, `content`, `audio_path`) VALUES
+(16, 'listening', 'nghe đi rồi biết', 1, NULL, 'audio/section_4_14493b1299.wav'),
+(17, 'reading', '1', 1, '1', NULL),
+(18, 'listening', '321', 10, NULL, 'audio/Track 2 Test 1 Section 1.mp3'),
+(19, 'reading', '32', 9, '1321', NULL);
+
 -- --------------------------------------------------------
 
 --
@@ -220,6 +297,56 @@ CREATE TABLE `questions` (
   `explanation` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `questions`
+--
+
+INSERT INTO `questions` (`id`, `material_id`, `topic_id`, `skill`, `position`, `question_type`, `content`, `correct_answer`, `explanation`) VALUES
+(18, 16, NULL, 'listening', 1, 'multiple_select', '3213', NULL, 'không'),
+(19, 16, NULL, 'listening', 2, 'multiple_select', '6653', NULL, NULL),
+(20, 16, NULL, 'listening', 3, 'fill_blank', '321', '321', '2321'),
+(21, 16, NULL, 'listening', 4, 'multiple_select', '321', NULL, '22'),
+(22, 16, NULL, 'listening', 5, 'multiple_choice', '3232', NULL, '3232'),
+(23, 16, NULL, 'listening', 6, 'multiple_choice', '32131', NULL, '333'),
+(24, 16, NULL, 'listening', 7, 'multiple_choice', '13213', NULL, NULL),
+(25, 16, NULL, 'listening', 8, 'multiple_choice', '43244', NULL, '3'),
+(26, 16, NULL, 'listening', 9, 'multiple_choice', '3635', NULL, '6'),
+(27, 16, NULL, 'listening', 10, 'multiple_choice', '36', NULL, '6'),
+(28, 17, NULL, 'reading', 1, 'multiple_choice', '1', NULL, '1123'),
+(29, 17, NULL, 'reading', 2, 'multiple_select', '321', NULL, '213213'),
+(30, 17, NULL, 'reading', 3, 'matching', '3213', '[{\"left\":\"12\",\"right\":\"213\"},{\"left\":\"2132\",\"right\":\"213\"}]', '12312'),
+(31, 17, NULL, 'reading', 4, 'matching', '3213', '[{\"left\":\"2132\",\"right\":\"1\"},{\"left\":\"23321312\",\"right\":\"211123\"},{\"left\":\"2131\",\"right\":\"1\"}]', '4'),
+(32, 17, NULL, 'reading', 5, 'fill_blank', '5435', '354', '435'),
+(33, 17, NULL, 'reading', 6, 'multiple_select', '64', NULL, '65464'),
+(34, 17, NULL, 'reading', 7, 'fill_blank', '546', '646', '546'),
+(35, 17, NULL, 'reading', 8, 'multiple_choice', '3534', NULL, NULL),
+(36, 17, NULL, 'reading', 9, 'multiple_choice', '4', NULL, NULL),
+(37, 17, NULL, 'reading', 10, 'fill_blank', '543', '534', '53453'),
+(38, NULL, 5, 'writing', NULL, 'writing_prompt', 'okkkk', NULL, NULL),
+(39, NULL, 3, 'speaking', NULL, 'speaking_prompt', '3', NULL, NULL),
+(40, 18, NULL, 'listening', 1, 'fill_blank', '32', '1321', '32132'),
+(41, 18, NULL, 'listening', 2, 'multiple_choice', '3213', NULL, '3'),
+(42, 18, NULL, 'listening', 3, 'multiple_choice', '2132', NULL, '321321'),
+(43, 18, NULL, 'listening', 4, 'multiple_choice', '31232', NULL, NULL),
+(44, 18, NULL, 'listening', 5, 'fill_blank', '321', '321', '321'),
+(45, 18, NULL, 'listening', 6, 'multiple_select', '32', NULL, '321'),
+(46, 18, NULL, 'listening', 7, 'matching', '321', '[{\"left\":\"321\",\"right\":\"32132\"},{\"left\":\"321321\",\"right\":\"1\"}]', '321'),
+(47, 18, NULL, 'listening', 8, 'fill_blank', '21', '3321', '31'),
+(48, 18, NULL, 'listening', 9, 'multiple_choice', '32', NULL, NULL),
+(49, 18, NULL, 'listening', 10, 'fill_blank', '12', '1321', '32132'),
+(50, 19, NULL, 'reading', 1, 'matching', '1321', '[{\"left\":\"321\",\"right\":\"321\"},{\"left\":\"1321\",\"right\":\"32\"}]', '321'),
+(51, 19, NULL, 'reading', 2, 'multiple_select', '1321', NULL, '312'),
+(52, 19, NULL, 'reading', 3, 'multiple_select', '1321', NULL, '321'),
+(53, 19, NULL, 'reading', 4, 'fill_blank', '23', '13', '21321'),
+(54, 19, NULL, 'reading', 5, 'multiple_choice', '543554543', NULL, '543'),
+(55, 19, NULL, 'reading', 6, 'matching', '5543', '[{\"left\":\"543\",\"right\":\"543\"},{\"left\":\"54343534\",\"right\":\"4343\"}]', '3'),
+(56, 19, NULL, 'reading', 7, 'matching', '3543', '[{\"left\":\"543\",\"right\":\"53454\"},{\"left\":\"543\",\"right\":\"3\"},{\"left\":\"53\",\"right\":\"3\"}]', '54'),
+(57, 19, NULL, 'reading', 8, 'fill_blank', '543', '543543', '43'),
+(58, 19, NULL, 'reading', 9, 'multiple_select', '435', NULL, '543'),
+(59, 19, NULL, 'reading', 10, 'fill_blank', '43', '435', '444'),
+(60, NULL, 1, 'writing', NULL, 'writing_prompt', '442343', NULL, NULL),
+(61, NULL, 1, 'speaking', NULL, 'speaking_prompt', '5435', NULL, NULL);
+
 -- --------------------------------------------------------
 
 --
@@ -234,6 +361,100 @@ CREATE TABLE `question_options` (
   `is_correct` tinyint(1) NOT NULL DEFAULT '0'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `question_options`
+--
+
+INSERT INTO `question_options` (`id`, `question_id`, `option_label`, `option_content`, `is_correct`) VALUES
+(17, 18, 'A', '321', 0),
+(18, 18, 'B', '321', 1),
+(19, 18, 'C', '32', 1),
+(20, 18, 'D', '122', 0),
+(21, 19, 'A', 'q', 1),
+(22, 19, 'B', '5435', 1),
+(23, 19, 'C', '2', 0),
+(24, 19, 'D', 't4', 0),
+(25, 21, 'A', '1', 1),
+(26, 21, 'B', '11', 1),
+(27, 21, 'C', '1', 0),
+(28, 21, 'D', '1', 0),
+(29, 22, 'A', '2313', 0),
+(30, 22, 'B', '213', 0),
+(31, 22, 'C', '131', 1),
+(32, 22, 'D', '323', 0),
+(33, 23, 'A', '32', 0),
+(34, 23, 'B', '3213', 0),
+(35, 23, 'C', '13', 1),
+(36, 23, 'D', '13', 0),
+(37, 24, 'A', '321', 0),
+(38, 24, 'B', '31', 1),
+(39, 24, 'C', '31', 0),
+(40, 24, 'D', '3232', 0),
+(41, 25, 'A', '7', 0),
+(42, 25, 'B', '65467', 0),
+(43, 25, 'C', '5464', 1),
+(44, 25, 'D', '46', 0),
+(45, 26, 'A', '6', 1),
+(46, 26, 'B', '36', 0),
+(47, 26, 'C', '35', 0),
+(48, 26, 'D', '35', 0),
+(49, 27, 'A', '3', 0),
+(50, 27, 'B', '6', 0),
+(51, 27, 'C', '636', 1),
+(52, 27, 'D', '3', 0),
+(53, 28, 'A', '1', 0),
+(54, 28, 'B', '1', 0),
+(55, 28, 'C', '1', 0),
+(56, 28, 'D', '1', 1),
+(57, 29, 'A', '32', 0),
+(58, 29, 'B', '13', 1),
+(59, 29, 'C', '2131232', 1),
+(60, 29, 'D', '1321', 0),
+(61, 33, 'A', '6', 1),
+(62, 33, 'B', '543', 1),
+(63, 33, 'C', '543', 1),
+(64, 33, 'D', '543', 0),
+(65, 35, 'A', '543', 0),
+(66, 35, 'B', '543', 0),
+(67, 35, 'C', '53', 1),
+(68, 35, 'D', '4453', 0),
+(69, 36, 'A', '543', 0),
+(70, 36, 'B', '35', 0),
+(71, 36, 'C', '543', 1),
+(72, 36, 'D', '543', 0),
+(73, 41, 'A', '21', 0),
+(74, 41, 'B', '32', 1),
+(75, 41, 'C', '132132', 0),
+(76, 41, 'D', '2132', 0),
+(77, 42, 'B', '321', 1),
+(78, 42, 'C', '32', 0),
+(79, 42, 'D', '1321', 0),
+(80, 43, 'A', '213', 0),
+(81, 43, 'B', '13', 0),
+(82, 43, 'C', '21', 1),
+(83, 45, 'A', '1312', 1),
+(84, 45, 'B', '1232', 1),
+(85, 45, 'D', '321', 0),
+(86, 48, 'A', '321', 0),
+(87, 48, 'B', '13', 1),
+(88, 48, 'C', '21', 0),
+(89, 48, 'D', '321', 0),
+(90, 51, 'A', '321', 0),
+(91, 51, 'B', '21321', 1),
+(92, 51, 'C', '321', 1),
+(93, 51, 'D', '123', 0),
+(94, 52, 'B', '312', 1),
+(95, 52, 'C', '32132', 1),
+(96, 52, 'D', '32', 1),
+(97, 54, 'A', '543', 0),
+(98, 54, 'B', '543', 0),
+(99, 54, 'C', '43', 1),
+(100, 54, 'D', '543', 0),
+(101, 58, 'A', '5', 1),
+(102, 58, 'B', '4354343', 0),
+(103, 58, 'C', '543', 1),
+(104, 58, 'D', '543', 0);
+
 -- --------------------------------------------------------
 
 --
@@ -244,6 +465,23 @@ CREATE TABLE `topics` (
   `id` int NOT NULL,
   `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `topics`
+--
+
+INSERT INTO `topics` (`id`, `name`) VALUES
+(4, 'Công nghệ'),
+(3, 'Công việc và nghề nghiệp'),
+(7, 'Du lịch và giao thông'),
+(1, 'Đời sống hằng ngày'),
+(2, 'Giáo dục'),
+(11, 'Khác'),
+(10, 'Khoa học và tự nhiên'),
+(5, 'Môi trường'),
+(6, 'Sức khỏe và thể thao'),
+(8, 'Văn hóa và giải trí'),
+(9, 'Xã hội và cộng đồng');
 
 -- --------------------------------------------------------
 
@@ -268,7 +506,7 @@ INSERT INTO `users` (`id`, `username`, `password`, `ho_ten`, `role`, `created_at
 (10, 'trongtin183', '$2y$10$9GNwY4oKh5yVe.fAy8exZ.yz8fmncwmMzsyQd55mWEg.qMwCjPaO.', 'Phạm Trọng Tín', 'student', '2026-12-01 06:01:21'),
 (11, '123', '$2y$10$rG7LdGSQlkliTIXpPCAIieHBnQEM4cUaSG0iRMJ3DF6vbkrgY0nQq', 'ok', 'student', '2026-12-01 06:01:56'),
 (12, '1', '$2y$10$gAD6ilpgebnLfHXjeE3Xz.qI595/I28v4R13/AKIM2QY37nSyER2i', '1', 'student', '2026-12-01 08:41:41'),
-(14, 'teacher', '$2y$10$E2NS2I/2/LrGNLBssOqGZOnOtDYgBLdUtF.NQwK4oBIbWvSfYd3yK', 'Tín', 'teacher', '2026-12-01 08:46:18'),
+(14, 'teacher', '$2y$10$5tJgZIhxjLcFCHqyj3s7ZesCz4PNBpL9zfvcJn8xDBQTQfHop3euW', 'Tín', 'teacher', '2026-12-01 08:46:18'),
 (15, '111', '$2y$10$VEzOKlgW5cNT/jX0BpJ5U..hOTHhCuMgU0GubgiUBLYtsxZQKIHRm', 'ok', 'student', '2026-12-01 09:16:20');
 
 --
@@ -280,7 +518,7 @@ INSERT INTO `users` (`id`, `username`, `password`, `ho_ten`, `role`, `created_at
 --
 ALTER TABLE `attempts`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `student_id` (`student_id`),
+  ADD KEY `student_id` (`user_id`),
   ADD KEY `exam_id` (`exam_id`);
 
 --
@@ -335,8 +573,8 @@ ALTER TABLE `exam_sessions`
 -- Indexes for table `exam_session_registrations`
 --
 ALTER TABLE `exam_session_registrations`
-  ADD PRIMARY KEY (`session_id`,`student_id`),
-  ADD KEY `student_id` (`student_id`);
+  ADD PRIMARY KEY (`session_id`,`user_id`),
+  ADD KEY `student_id` (`user_id`);
 
 --
 -- Indexes for table `grades`
@@ -402,13 +640,13 @@ ALTER TABLE `attempts`
 -- AUTO_INCREMENT for table `exams`
 --
 ALTER TABLE `exams`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `exam_sessions`
 --
 ALTER TABLE `exam_sessions`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT for table `grades`
@@ -420,25 +658,25 @@ ALTER TABLE `grades`
 -- AUTO_INCREMENT for table `materials`
 --
 ALTER TABLE `materials`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
 
 --
 -- AUTO_INCREMENT for table `questions`
 --
 ALTER TABLE `questions`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=62;
 
 --
 -- AUTO_INCREMENT for table `question_options`
 --
 ALTER TABLE `question_options`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=105;
 
 --
 -- AUTO_INCREMENT for table `topics`
 --
 ALTER TABLE `topics`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT for table `users`
@@ -454,7 +692,7 @@ ALTER TABLE `users`
 -- Constraints for table `attempts`
 --
 ALTER TABLE `attempts`
-  ADD CONSTRAINT `attempts_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `attempts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   ADD CONSTRAINT `attempts_ibfk_2` FOREIGN KEY (`exam_id`) REFERENCES `exams` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 --
@@ -500,7 +738,7 @@ ALTER TABLE `exam_questions`
 -- Constraints for table `exam_session_registrations`
 --
 ALTER TABLE `exam_session_registrations`
-  ADD CONSTRAINT `exam_session_registrations_ibfk_2` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `exam_session_registrations_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   ADD CONSTRAINT `exam_session_registrations_ibfk_3` FOREIGN KEY (`session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 --
