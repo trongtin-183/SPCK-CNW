@@ -19,13 +19,51 @@ $sectionMinutes = ['listening' => 40, 'reading' => 40, 'writing' => 60, 'speakin
 $duration = array_sum($sectionMinutes);
 $_SESSION['session_create_token'] ??= bin2hex(random_bytes(32));
 $success = $_SESSION['session_create_success'] ?? '';
-unset($_SESSION['session_create_success']);
+$cancelError = $_SESSION['session_cancel_error'] ?? '';
+unset($_SESSION['session_create_success'], $_SESSION['session_cancel_error']);
 
 $sessions = [];
 $listError = '';
 $errors = [];
 $title = $startInput = $capacityInput = '';
 $showForm = isset($_GET['create']);
+
+// Xóa trên giao diện bằng cách hủy ca để giữ lịch sử đăng ký.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel_session') {
+    $token = $_POST['token'] ?? '';
+    $sessionId = filter_var($_POST['session_id'] ?? null, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1]
+    ]);
+
+    if (!is_string($token) || !hash_equals($_SESSION['session_create_token'], $token)) {
+        $_SESSION['session_cancel_error'] = 'Phiên gửi đã hết hạn. Vui lòng thử lại.';
+    } elseif (!$sessionId) {
+        $_SESSION['session_cancel_error'] = 'Mã ca thi không hợp lệ.';
+    } else {
+        try {
+            $currentTime = (new DateTimeImmutable('now', $timezone))->format('Y-m-d H:i:s');
+            $stmt = $con->prepare(
+                "UPDATE exam_sessions
+                 SET status = 'cancelled'
+                 WHERE id = ? AND status = 'scheduled' AND started_at > ?"
+            );
+            $stmt->bind_param('is', $sessionId, $currentTime);
+            $stmt->execute();
+
+            if ($stmt->affected_rows === 1) {
+                $_SESSION['session_create_success'] = 'Đã hủy ca thi. Thí sinh đã đăng ký sẽ thấy thông báo trong Kỳ thi của tôi.';
+            } else {
+                $_SESSION['session_cancel_error'] = 'Ca thi không còn có thể hủy. Chỉ hủy được ca đã lên lịch và chưa đến giờ mở.';
+            }
+        } catch (mysqli_sql_exception $e) {
+            error_log($e->getMessage());
+            $_SESSION['session_cancel_error'] = 'Chưa hủy được ca thi. Vui lòng thử lại.';
+        }
+    }
+
+    header('Location: sessions.php#official', true, 303);
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $showForm = true;
@@ -138,6 +176,8 @@ tbody tr:hover { background:#f8faff; }
 .scheduled { color:#875400; background:#fff4d9; }
 .active { color:#136c4b; background:#e4f8ee; }
 .cancelled { color:#9c2d46; background:#fde9ee; }
+.cancel-form { margin:0; }
+.cancel-btn { background:#fde9ee; color:#9c2d46; }
 .notice { padding:12px; border-radius:9px; background:#e4f8ee; color:#136c4b; font-size:13px; }
 .error { background:#fde9ee; color:#9c2d46; }
 .empty { color:#5c6b83; padding:18px 12px; }
@@ -186,6 +226,10 @@ tbody tr:hover { background:#f8faff; }
         <p class="notice" role="status"><?= h($success) ?></p>
       <?php endif; ?>
 
+      <?php if ($cancelError): ?>
+        <p class="notice error" role="alert"><?= h($cancelError) ?></p>
+      <?php endif; ?>
+
       <?php if ($showForm): ?>
       <section class="panel" id="tao-ca">
         <h2>Tạo ca thi</h2>
@@ -215,7 +259,7 @@ tbody tr:hover { background:#f8faff; }
         <?php else: ?>
         <div class="table-wrap">
           <table>
-            <thead><tr><th scope="col">Tên ca</th><th scope="col">Giờ mở</th><th scope="col">Hạn bắt đầu</th><th scope="col">Giờ kết thúc</th><th scope="col">Sức chứa</th><th scope="col">Trạng thái</th></tr></thead>
+            <thead><tr><th scope="col">Tên ca</th><th scope="col">Giờ mở</th><th scope="col">Hạn bắt đầu</th><th scope="col">Giờ kết thúc</th><th scope="col">Sức chứa</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
             <tbody>
             <?php foreach ($sessions as $item):
                 $startAt = new DateTimeImmutable($item['started_at'], $timezone);
@@ -245,9 +289,22 @@ tbody tr:hover { background:#f8faff; }
                 <td><?= h($endAt->format('H:i d/m/Y')) ?></td>
                 <td><?= (int) $item['capacity'] ?></td>
                 <td><span class="badge <?= h($class) ?>"><?= h($label) ?></span></td>
+                <td>
+                  <?php if ($item['status'] === 'scheduled' && $now < $startAt): ?>
+                    <form class="cancel-form" method="post" action="sessions.php#official"
+                          onsubmit="return confirm('Hủy ca thi này? Thí sinh đã đăng ký sẽ thấy thông báo trong Kỳ thi của tôi.')">
+                      <input type="hidden" name="action" value="cancel_session">
+                      <input type="hidden" name="token" value="<?= h($_SESSION['session_create_token']) ?>">
+                      <input type="hidden" name="session_id" value="<?= (int) $item['id'] ?>">
+                      <button type="submit" class="btn cancel-btn">Xóa ca thi</button>
+                    </form>
+                  <?php else: ?>
+                    —
+                  <?php endif; ?>
+                </td>
               </tr>
             <?php endforeach; ?>
-            <?php if (!$sessions): ?><tr><td colspan="6" class="empty">Chưa có ca thi nào.</td></tr><?php endif; ?>
+            <?php if (!$sessions): ?><tr><td colspan="7" class="empty">Chưa có ca thi nào.</td></tr><?php endif; ?>
             </tbody>
           </table>
         </div>
