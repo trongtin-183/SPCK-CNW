@@ -125,14 +125,14 @@ if ($role === 'student') {
         SELECT
             es.id,
             es.title,
-            es.start_at,
-            es.end_at,
+            es.started_at,
+            es.ended_at,
             es.capacity,
             es.status,
-            COUNT(esr.student_id) AS registered_count,
+            COUNT(esr.user_id) AS registered_count,
             MAX(
                 CASE
-                    WHEN esr.student_id = ?
+                    WHEN esr.user_id = ?
                     THEN 1 ELSE 0
                 END
             ) AS is_registered
@@ -145,12 +145,12 @@ if ($role === 'student') {
         GROUP BY
             es.id,
             es.title,
-            es.start_at,
-            es.end_at,
+            es.started_at,
+            es.ended_at,
             es.capacity,
             es.status
 
-        ORDER BY es.start_at ASC
+        ORDER BY es.started_at ASC
     ";
 
     $stmt = $con->prepare($sqlExams);
@@ -1193,7 +1193,7 @@ if (isset($_SESSION['flash_message'])) {
                                         in_array(
                                             strtolower($exam['status']),
                                             ['closed', 'ended', 'completed', 'cancelled']
-                                        )|| strtotime($exam['end_at']) <= time();
+                                        )|| strtotime($exam['ended_at']) <= time();
                                         
                                     $isFull =
                                         (int)$exam['registered_count']
@@ -1207,11 +1207,11 @@ if (isset($_SESSION['flash_message'])) {
                                         <div class="student-exam-meta">
                                             <div>
                                                 <strong>Giờ mở:</strong>
-                                                <?= date('d/m/Y H:i', strtotime($exam['start_at'])) ?>
+                                                <?= date('d/m/Y H:i', strtotime($exam['started_at'])) ?>
                                             </div>
                                             <div>
                                                 <strong>Giờ kết thúc:</strong>
-                                                <?= date('d/m/Y H:i', strtotime($exam['end_at'])) ?>
+                                                <?= date('d/m/Y H:i', strtotime($exam['ended_at'])) ?>
                                             </div>
                                         </div>
 
