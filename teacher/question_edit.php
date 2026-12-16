@@ -41,6 +41,7 @@ if ($saved) {
 }
 
 $question = null;
+$hasMaterial = false;
 $errors = [];
 $topics = [];
 $optionText = [];
