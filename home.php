@@ -1113,7 +1113,7 @@ if (isset($_SESSION['flash_message'])) {
                         <div class="shortcuts">
                             <a class="shortcut" href="teacher/students.php"><strong>Quản lý sinh viên</strong><small>Xem danh sách và hồ sơ học viên</small></a>
                             <a class="shortcut" href="teacher/submissions.php"><strong>Luyện tập và chấm điểm</strong><small>Mở bài cần chấm, nhập điểm và nhận xét</small></a>
-                            <a class="shortcut" href="teacher/sessions.php#practice"><strong>Bài luyện tập</strong><small>Xem và tạo bài luyện tập</small></a>
+                            <a class="shortcut" href="teacher/exams.php"><strong>Quản lý đề thi</strong><small>Xem và tạo đề thi</small></a>
                             <a class="shortcut" href="teacher/sessions.php#official"><strong>Kỳ thi chính thức</strong><small>Xem và tạo ca thi</small></a>
                         </div>
                     </section>

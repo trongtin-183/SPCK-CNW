@@ -237,7 +237,7 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
                   <td class="question-content"><span><?= h($question['content']) ?></span></td>
                   <td><?= h($question['material_title'] ?? '—') ?></td>
                   <td class="table-actions">
-                    <a href="question-edit.php?id=<?= (int) $question['id'] ?>">Sửa</a>
+                    <a href="question_edit.php?id=<?= (int) $question['id'] ?>">Sửa</a>
                   </td>
                 </tr>
               <?php endforeach; ?>
