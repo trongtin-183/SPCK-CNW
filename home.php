@@ -22,6 +22,7 @@ $ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : 'Thí 
 
 
 $studentExams = []; //mang ca thi
+$examTimezone = new DateTimeZone('Asia/Ho_Chi_Minh');
 $flashMessage = ''; //biến thông báo
 $flashType = 'success';
 
@@ -48,14 +49,16 @@ if ($role === 'student') {
                 exit;
             }
 
-            // BƯỚC 3: Kiểm tra ca thi đã kết thúc chưa
-            $status = strtolower((string) $session['status']);
+            // BƯỚC 3: Kiểm tra trạng thái và giờ kết thúc của ca thi
+            $status = strtolower(trim((string) $session['status']));
+            if (in_array($status, ['cancelled', 'canceled'], true)) {
+                throw new Exception('Ca thi đã bị hủy.');
+            }
 
-            $endTime = strtotime($session['ended_at']);
-            $currentTime = time();
-
-            if ($status == 'closed' || $status == 'ended' || $status == 'completed' || $status == 'cancelled' || $endTime <= $currentTime) {
-                throw new Exception("Ca thi đã kết thúc hoặc đóng đăng ký.");
+            $endTime = new DateTimeImmutable($session['ended_at'], $examTimezone);
+            $currentTime = new DateTimeImmutable('now', $examTimezone);
+            if (in_array($status, ['closed', 'ended', 'completed'], true) || $endTime <= $currentTime) {
+                throw new Exception('Ca thi đã kết thúc hoặc đóng đăng ký.');
             }
 
             // BƯỚC 4: Kiểm tra thí sinh đã đăng ký chưa
@@ -1002,6 +1005,11 @@ if (isset($_SESSION['flash_message'])) {
             background: #fdecec;
         }
 
+        .student-status.cancelled {
+            color: #9c2d46;
+            background: #fce8ef;
+        }
+
         /* Nút đăng ký */
         .student-exam-action {
             display: block !important;
@@ -1187,18 +1195,17 @@ if (isset($_SESSION['flash_message'])) {
                                     <p>Vui lòng quay lại sau khi giảng viên tạo ca thi mới.</p>
                                 </div>
                             <?php else: ?>
+                                <?php $currentTime = new DateTimeImmutable('now', $examTimezone); ?>
                                 <?php foreach ($studentExams as $exam): ?>
                                     <?php
-                                    $isEnded =
-                                        in_array(
-                                            strtolower($exam['status']),
-                                            ['closed', 'ended', 'completed', 'cancelled']
-                                        )|| strtotime($exam['ended_at']) <= time();
-                                        
-                                    $isFull =
-                                        (int)$exam['registered_count']
-                                        >= (int)$exam['capacity'];
-                                    $isRegistered = (bool)$exam['is_registered'];
+                                    $status = strtolower(trim((string) $exam['status']));
+                                    $startTime = new DateTimeImmutable($exam['started_at'], $examTimezone);
+                                    $endTime = new DateTimeImmutable($exam['ended_at'], $examTimezone);
+                                    $isCancelled = in_array($status, ['cancelled', 'canceled'], true);
+                                    $isEnded = in_array($status, ['closed', 'ended', 'completed'], true)
+                                        || $endTime <= $currentTime;
+                                    $isFull = (int) $exam['registered_count'] >= (int) $exam['capacity'];
+                                    $isRegistered = (bool) $exam['is_registered'];
                                     ?>
                                     <article class="student-exam-card">
                                         <h3>
@@ -1207,11 +1214,11 @@ if (isset($_SESSION['flash_message'])) {
                                         <div class="student-exam-meta">
                                             <div>
                                                 <strong>Giờ mở:</strong>
-                                                <?= date('d/m/Y H:i', strtotime($exam['started_at'])) ?>
+                                                <?= $startTime->format('d/m/Y H:i') ?>
                                             </div>
                                             <div>
                                                 <strong>Giờ kết thúc:</strong>
-                                                <?= date('d/m/Y H:i', strtotime($exam['ended_at'])) ?>
+                                                <?= $endTime->format('d/m/Y H:i') ?>
                                             </div>
                                         </div>
 
@@ -1221,7 +1228,11 @@ if (isset($_SESSION['flash_message'])) {
                                                 <?= (int)$exam['registered_count'] ?>/<?= (int)$exam['capacity'] ?> người
                                             </span>
                                         </div>
-                                        <?php if ($isEnded): ?>
+                                        <?php if ($isCancelled): ?>
+                                            <span class="student-status cancelled">
+                                                Đã hủy
+                                            </span>
+                                        <?php elseif ($isEnded): ?>
                                             <span class="student-status ended">
                                                 Kết thúc
                                             </span>
@@ -1232,7 +1243,11 @@ if (isset($_SESSION['flash_message'])) {
                                         <?php endif; ?>
 
                                         <div class="student-exam-action">
-                                            <?php if ($isEnded): ?>
+                                            <?php if ($isCancelled): ?>
+                                                <button class="student-action" disabled>
+                                                    Ca thi đã bị hủy
+                                                </button>
+                                            <?php elseif ($isEnded): ?>
                                                 <button class="student-action" disabled>
                                                     Ca thi đã kết thúc
                                                 </button>
