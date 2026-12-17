@@ -9,9 +9,10 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
 //Danh sách câu hỏi
 $questions = [];
 $sql = "SELECT q.id, q.skill, q.question_type, q.content,
-               m.title AS material_title
+               m.title, t.name AS topic_name
         FROM questions AS q
         LEFT JOIN materials AS m ON m.id = q.material_id
+        LEFT JOIN topics AS t ON t.id = COALESCE(m.topic_id, q.topic_id)
         ORDER BY q.id DESC";
 $result = $con->query($sql);
 
@@ -223,6 +224,7 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
                 <th>Kỹ năng</th>
                 <th>Dạng câu hỏi</th>
                 <th>Nội dung</th>
+                <th>Chủ đề</th>
                 <th>Bài đọc/bài nghe</th>
                 <th>Thao tác</th>
               </tr>
@@ -235,14 +237,15 @@ input:focus, select:focus { outline: 2px solid #e1e7ff; border-color: #526df5; }
                   <td><span class="skill-badge"><?= h($skills[$question['skill']]) ?></span></td>
                   <td class="type-text"><?= h($types[$question['question_type']]) ?></td>
                   <td class="question-content"><span><?= h($question['content']) ?></span></td>
-                  <td><?= h($question['material_title'] ?? '—') ?></td>
+                  <td><?= h($question['topic_name'] ?? '---') ?></td>
+                  <td><?= h($question['title'] ?? '---') ?></td>
                   <td class="table-actions">
                     <a href="question_edit.php?id=<?= (int) $question['id'] ?>">Sửa</a>
                   </td>
                 </tr>
               <?php endforeach; ?>
             <?php else: ?>
-              <tr><td colspan="6" class="table-empty">Chưa có câu hỏi. Hãy tạo câu hỏi đầu tiên theo kỹ năng.</td></tr>
+              <tr><td colspan="7" class="table-empty">Chưa có câu hỏi. Hãy tạo câu hỏi đầu tiên theo kỹ năng.</td></tr>
             <?php endif; ?>
             </tbody>
           </table>

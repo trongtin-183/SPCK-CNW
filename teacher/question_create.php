@@ -1,14 +1,14 @@
 <?php
 session_start();
+require_once __DIR__ . '/../database.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/../database.php';
 
-function h($value) {
+function h($value){
     return htmlspecialchars(is_string($value) || is_int($value) ? (string) $value : '',
         ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
@@ -23,7 +23,6 @@ $skills = [
     'writing' => 'Writing',
     'speaking' => 'Speaking'
 ];
-
 $types = [
     'multiple_choice' => 'Chọn một đáp án đúng',
     'multiple_select' => 'Chọn nhiều đáp án đúng',
@@ -31,6 +30,7 @@ $types = [
     'matching' => 'Nối thông tin'
 ];
 
+//Lấy dữ liệu skill từ URL, nếu không có thì mặc định là null và chuyển hướng về trang questions.php
 $skill = fieldText($_GET['skill'] ?? null);
 if (!isset($skills[$skill])) {
     header('Location: questions.php');
@@ -45,8 +45,8 @@ $audioFiles = [];
 $success = $_SESSION['question_create_success'] ?? '';
 unset($_SESSION['question_create_success']);
 
+//Lấy danh sách chủ đề
 try {
-    $con->set_charset('utf8mb4');
     $result = $con->query("SELECT id, name FROM topics ORDER BY (name = 'Khác'), name");
     while ($topic = $result->fetch_assoc()) {
         $topics[(int) $topic['id']] = $topic['name'];
@@ -59,12 +59,13 @@ try {
     $errors[] = 'Chưa tải được danh sách chủ đề.';
 }
 
+// Nếu là kỹ năng nghe, lấy danh sách tệp âm thanh từ thư mục audio
 if ($skill === 'listening') {
     $audioFolder = __DIR__ . '/../audio';
     $extensions = ['mp3', 'wav', 'ogg', 'm4a'];
     foreach (glob($audioFolder . '/*') ?: [] as $file) {
         $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-        if (is_file($file) && in_array($extension, $extensions, true)) {
+        if (is_file($file) && in_array($extension, $extensions)) {
             $name = basename($file);
             $path = 'audio/' . $name;
             if (mb_strlen($path, 'UTF-8') <= 255) {
@@ -76,16 +77,15 @@ if ($skill === 'listening') {
 }
 
 $title = fieldText($_POST['title'] ?? null);
-$topicId = filter_var($_POST['topic_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-$passage = fieldText($_POST['content'] ?? null);
+$topicId = $_POST['topic_id'] ?? null;
+$passage = fieldText($_POST['content'] ?? null); //Nội dung bài Reading
 $audioPath = fieldText($_POST['audio_path'] ?? null);
-$prompt = fieldText($_POST['prompt'] ?? null);
+$prompt = fieldText($_POST['prompt'] ?? null); //Nội dung đề bài Writing hoặc Speaking
 
-$postedRows = $_POST['questions'] ?? [];
-$rows = is_array($postedRows) ? array_values(array_filter($postedRows, 'is_array')) : [];
+$questions = $_POST['questions'] ?? [];
 $ready = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (isset($_POST['btn-save'])) {
     if ($topics && !isset($topics[$topicId])) {
         $errors[] = 'Vui lòng chọn một chủ đề trong danh sách.';
     }
@@ -100,11 +100,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($skill === 'listening' && !isset($audioFiles[$audioPath])) {
             $errors[] = 'Vui lòng chọn một tệp nghe có trong danh sách.';
         }
-        if (count($rows) !== $questionCount || !is_array($postedRows) || count($postedRows) !== $questionCount) {
-            $errors[] = 'Mỗi bộ nghe hoặc bài đọc phải có đúng 10 câu hỏi.';
-        }
 
-        foreach (array_slice($rows, 0, $questionCount) as $i => $row) {
+        foreach ($questions as $i => $row) {
             $prefix = 'Câu ' . ($i + 1) . ': ';
             $type = fieldText($row['type'] ?? null);
             $content = fieldText($row['content'] ?? null);
@@ -112,10 +109,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $answer = null;
             $options = [];
 
-            if (!isset($types[$type])) {
-                $errors[] = $prefix . 'dạng câu hỏi không hợp lệ.';
-                continue;
-            }
             if ($content === '') {
                 $errors[] = $prefix . 'chưa nhập nội dung.';
             }
@@ -126,7 +119,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($type === 'multiple_choice' || $type === 'multiple_select') {
                 $optionsInput = is_array($row['options'] ?? null) ? $row['options'] : [];
                 $selected = $type === 'multiple_choice' ? [$row['single'] ?? ''] : ($row['multi'] ?? []);
-                $selected = is_array($selected) ? $selected : [];
 
                 foreach (['A', 'B', 'C', 'D'] as $j => $label) {
                     $text = fieldText($optionsInput[$j] ?? null);
@@ -206,7 +198,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $transactionStarted = false;
         try {
             $con->begin_transaction();
             $transactionStarted = true;
@@ -258,9 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: question_create.php?skill=' . $skill, true, 303);
             exit;
         } catch (mysqli_sql_exception $e) {
-            if ($transactionStarted) {
-                $con->rollback();
-            }
+            $con->rollback();
             error_log($e->getMessage());
             $errors[] = 'Chưa lưu được bài. Nội dung vừa nhập vẫn còn trên form.';
         }
@@ -268,7 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($hasMaterial) {
-    $rows = array_pad(array_slice($rows, 0, $questionCount), $questionCount, []);
+    $questions = array_pad($questions, $questionCount, []);
 }
 ?>
 <!DOCTYPE html>
@@ -361,14 +350,14 @@ button:disabled { cursor:not-allowed; opacity:.55; }
       <?php endif; ?>
       <?php if ($errors): ?>
         <div class="notice error" role="alert">
-          <?php foreach ($errors as $message): ?><div><?= h($message) ?></div><?php endforeach; ?>
+          <?php foreach ($errors as $e): ?><div><?= h($e) ?></div><?php endforeach; ?>
         </div>
       <?php endif; ?>
 
       <form method="post" action="?skill=<?= h($skill) ?>">
         <section class="panel">
           <label for="topicId">Chủ đề</label>
-          <select id="topicId" name="topic_id" required>
+          <select id="topicId" name="topic_id">
             <option value="">Chọn một chủ đề</option>
             <?php foreach ($topics as $id => $name): ?>
               <option value="<?= $id ?>" <?= $topicId === $id ? 'selected' : '' ?>><?= h($name) ?></option>
@@ -380,16 +369,16 @@ button:disabled { cursor:not-allowed; opacity:.55; }
           <section class="panel">
             <h2><?= $skill === 'reading' ? 'Bài đọc' : 'Bộ nghe' ?></h2>
             <label>Tên bài
-              <input name="title" value="<?= h($title) ?>" maxlength="200" required>
+              <input name="title" value="<?= h($title) ?>" maxlength="200">
             </label>
 
             <?php if ($skill === 'reading'): ?>
               <label>Nội dung bài đọc
-                <textarea name="content" rows="8" required><?= h($passage) ?></textarea>
+                <textarea name="content" rows="8"><?= h($passage) ?></textarea>
               </label>
             <?php else: ?>
               <label for="audioFile">Chọn tệp nghe</label>
-                <select id="audioFile" name="audio_path" required>
+                <select id="audioFile" name="audio_path">
                     <option value="">-- Chọn tệp nghe --</option>
                     <?php foreach ($audioFiles as $path => $name): ?>
                         <option value="<?= h($path) ?>"
@@ -409,7 +398,7 @@ button:disabled { cursor:not-allowed; opacity:.55; }
           <h2>Câu hỏi của <?= $skill === 'reading' ? 'bài đọc' : 'bộ nghe' ?></h2>
           <p class="hint">Nhập đủ 10 câu theo thứ tự hiển thị. Hệ thống lưu cả bộ trong một lần.</p>
           <div id="questionList">
-          <?php foreach ($rows as $i => $row): ?>
+          <?php foreach ($questions as $i => $row): ?>
             <?php
               $type = $row['type'] ?? 'multiple_choice';
               $multi = is_array($row['multi'] ?? null) ? $row['multi'] : [];
@@ -429,7 +418,7 @@ button:disabled { cursor:not-allowed; opacity:.55; }
               </label>
 
               <label>Nội dung câu hỏi
-                <textarea name="questions[<?= $i ?>][content]" rows="2" required><?= h($row['content'] ?? '') ?></textarea>
+                <textarea name="questions[<?= $i ?>][content]" rows="2"><?= h($row['content'] ?? '') ?></textarea>
               </label>
 
               <div data-block="choices">
@@ -482,7 +471,7 @@ button:disabled { cursor:not-allowed; opacity:.55; }
         <?php else: ?>
           <section class="panel">
             <label for="prompt"><?= $skill === 'writing' ? 'Đề bài Writing' : 'Chủ đề và câu hỏi gợi ý Speaking' ?></label>
-            <textarea id="prompt" name="prompt" rows="8" required
+            <textarea id="prompt" name="prompt" rows="8"
                       placeholder="<?= $skill === 'writing' ? 'Nhập yêu cầu bài viết…' : 'Nhập chủ đề nói và các ý thí sinh cần trình bày…' ?>"><?= h($prompt) ?></textarea>
           </section>
           <button class="primary" type="submit" name="btn-save" <?= $topics ? '' : 'disabled' ?>>Lưu đề bài <?= h($skills[$skill]) ?></button>
@@ -532,7 +521,6 @@ function updateCard(card) {
     input.hidden = !show;
     input.disabled = !show;
   });
-  card.querySelector('[data-block="blank"] input').required = type === 'fill_blank';
 }
 
 list.querySelectorAll('.question').forEach(updateCard);

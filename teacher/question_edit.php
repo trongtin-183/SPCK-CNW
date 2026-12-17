@@ -1,18 +1,18 @@
 <?php
 session_start();
+require_once __DIR__ . '/../database.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/../database.php';
 
-function h(string|int|null $value): string {
+function h($value){
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function inputText($value): string {
+function fieldText($value): string {
     return is_string($value) ? trim($value) : '';
 }
 
@@ -30,9 +30,7 @@ $types = [
 ];
 $letters = ['A', 'B', 'C', 'D'];
 
-$questionId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, [
-    'options' => ['min_range' => 1]
-]);
+$questionId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $_SESSION['question_edit_token'] ??= bin2hex(random_bytes(32));
 $saved = (int) ($_SESSION['question_edit_saved'] ?? 0) === $questionId;
@@ -102,8 +100,8 @@ try {
                 if (is_array($storedPairs)) {
                     foreach ($storedPairs as $pair) {
                         $pairs[] = [
-                            'left' => inputText($pair['left'] ?? null),
-                            'right' => inputText($pair['right'] ?? null)
+                            'left' => fieldText($pair['left'] ?? null),
+                            'right' => fieldText($pair['right'] ?? null)
                         ];
                     }
                 }
@@ -123,13 +121,13 @@ try {
     }
 
     if ($question && $isPost) {
-        $token = inputText($_POST['token'] ?? null);
+        $token = fieldText($_POST['token'] ?? null);
         if (!hash_equals($_SESSION['question_edit_token'], $token)) {
             $errors[] = 'Phiên biểu mẫu đã hết hạn. Hãy tải lại trang rồi thử lại.';
         }
 
-        $content = inputText($_POST['content'] ?? null);
-        $explanation = inputText($_POST['explanation'] ?? null);
+        $content = fieldText($_POST['content'] ?? null);
+        $explanation = fieldText($_POST['explanation'] ?? null);
         $newOptions = [];
         $correctAnswer = null;
 
@@ -153,18 +151,18 @@ try {
                 }
             }
         } else {
-            $type = inputText($_POST['question_type'] ?? null);
+            $type = fieldText($_POST['question_type'] ?? null);
             if (!isset($types[$type])) {
                 $errors[] = 'Dạng câu hỏi không hợp lệ.';
             } elseif ($type === 'multiple_choice' || $type === 'multiple_select') {
                 $postedOptions = is_array($_POST['options'] ?? null) ? $_POST['options'] : [];
                 $selectedOptions = $type === 'multiple_choice'
-                    ? [inputText($_POST['single_correct'] ?? null)]
+                    ? [fieldText($_POST['single_correct'] ?? null)]
                     : (is_array($_POST['multi_correct'] ?? null) ? $_POST['multi_correct'] : []);
                 $correctCount = 0;
                 $optionText = [];
                 foreach ($letters as $label) {
-                    $text = inputText($postedOptions[$label] ?? null);
+                    $text = fieldText($postedOptions[$label] ?? null);
                     $optionText[$label] = $text;
                     $isCorrect = in_array($label, $selectedOptions, true);
                     if ($text === '') {
@@ -186,7 +184,7 @@ try {
                     $errors[] = 'Hãy đánh dấu ít nhất hai phương án đúng.';
                 }
             } elseif ($type === 'fill_blank') {
-                $answer = inputText($_POST['answer'] ?? null);
+                $answer = fieldText($_POST['answer'] ?? null);
                 if ($answer === '') {
                     $errors[] = 'Vui lòng nhập đáp án điền từ.';
                 }
@@ -197,8 +195,8 @@ try {
                 $pairs = [];
                 $completePairs = [];
                 foreach (array_unique(array_merge(array_keys($left), array_keys($right))) as $index) {
-                    $first = inputText($left[$index] ?? null);
-                    $second = inputText($right[$index] ?? null);
+                    $first = fieldText($left[$index] ?? null);
+                    $second = fieldText($right[$index] ?? null);
                     if ($first === '' && $second === '') {
                         continue;
                     }
