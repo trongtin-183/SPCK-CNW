@@ -12,6 +12,8 @@ if (($_SESSION['role'] ?? '') !== 'student') {
 }
 
 require_once __DIR__ . '/../../config.php';
+
+// Nhận ID chủ đề
 $topic_id = filter_input(
     INPUT_POST,
     'topic_id',
@@ -23,19 +25,27 @@ if (!$topic_id) {
     header("Location: L.php");
     exit;
 }
+
+// Lấy ID đề vừa làm của chủ đề này
+$last_material_id = (int)(
+    $_SESSION['last_listening'][$topic_id] ?? 0
+);
+
+// Random đề, ưu tiên đề khác đề vừa làm
 $sql = "
-    SELECT m.id, m.title, m.topic_id
+    SELECT
+        m.id,
+        m.title,
+        m.topic_id
 
     FROM materials m
-
-    JOIN topics t ON t.id = m.topic_id
 
     WHERE m.skill = 'listening'
 
     AND m.topic_id = ?
 
     AND m.audio_path IS NOT NULL
-
+    
     AND TRIM(m.audio_path) <> ''
 
     AND EXISTS (
@@ -45,29 +55,44 @@ $sql = "
         AND q.skill = 'listening'
     )
 
-    ORDER BY RAND() 
+    ORDER BY
+        (m.id = ?) ASC,
+        RAND()
 
     LIMIT 1
 ";
 
 $stmt = $conn->prepare($sql);
 
-$stmt->bind_param("i", $topic_id);
+$stmt->bind_param(
+    "ii",
+    $topic_id,
+    $last_material_id
+);
 
 $stmt->execute();
 
 $result = $stmt->get_result();
 
 $material = $result->fetch_assoc();
+
 if (!$material) {
     exit("Chủ đề này chưa có bài nghe phù hợp.");
 }
 
-$_SESSION['listening_material_id'] = (int)$material['id'];
+// Ghi nhớ đề vừa random
+$_SESSION['last_listening'][$topic_id] =
+    (int)$material['id'];
 
-$_SESSION['listening_topic_id'] = (int)$material['topic_id'];
+// Lưu thông tin đề hiện tại
+$_SESSION['listening_material_id'] =
+    (int)$material['id'];
+
+$_SESSION['listening_topic_id'] =
+    (int)$material['topic_id'];
 
 $_SESSION['listening_start_time'] = time();
 
+// Chuyển sang trang làm bài
 header("Location: lamBaiNghe.php");
 exit;

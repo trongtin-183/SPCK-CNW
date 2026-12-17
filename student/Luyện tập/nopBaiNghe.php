@@ -45,7 +45,7 @@ $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $material_id);
 $stmt->execute();
 
-$questions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$questions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC); 
 
 $total = count($questions);
 $correct = 0;
