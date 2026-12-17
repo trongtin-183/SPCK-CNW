@@ -21,12 +21,15 @@ $listError = '';
 
 try {
     $stmt = $con->prepare('
-        SELECT es.*
-        FROM exam_session_registrations AS r
-        INNER JOIN exam_sessions AS es ON es.id = r.session_id
-        WHERE r.student_id = ?
-        ORDER BY es.start_at, es.id
-    ');
+    SELECT es.*,
+           es.started_at AS start_at,
+           es.ended_at AS end_at
+    FROM exam_session_registrations AS r
+    INNER JOIN exam_sessions AS es
+        ON es.id = r.session_id
+    WHERE r.user_id = ?
+    ORDER BY es.started_at, es.id
+');
     $stmt->bind_param('i', $studentId);
     $stmt->execute();
     $exams = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

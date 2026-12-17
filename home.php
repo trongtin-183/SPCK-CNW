@@ -49,9 +49,9 @@ if ($role === 'student') {
             }
 
             // BƯỚC 3: Kiểm tra ca thi đã kết thúc chưa
-            $status = $session['status'];
+            $status = strtolower((string) $session['status']);
 
-            $endTime = strtotime($session['end_at']);
+            $endTime = strtotime($session['ended_at']);
             $currentTime = time();
 
             if ($status == 'closed' || $status == 'ended' || $status == 'completed' || $status == 'cancelled' || $endTime <= $currentTime) {
@@ -59,7 +59,7 @@ if ($role === 'student') {
             }
 
             // BƯỚC 4: Kiểm tra thí sinh đã đăng ký chưa
-            $sql = "SELECT * FROM exam_session_registrations WHERE session_id = ? AND student_id = ?";
+            $sql = "SELECT * FROM exam_session_registrations WHERE session_id = ? AND user_id = ?";
 
             $stmt = $con->prepare($sql);
             $stmt->bind_param("ii", $sessionId, $studentId);
@@ -96,7 +96,7 @@ if ($role === 'student') {
 
             // BƯỚC 7: Lưu thông tin đăng ký vào database
             $sql = "INSERT INTO exam_session_registrations
-            (session_id, student_id, registered_at)
+            (session_id, user_id, registered_at)
             VALUES (?, ?, NOW())";
 
             $stmt = $con->prepare($sql);
