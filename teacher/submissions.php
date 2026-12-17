@@ -287,14 +287,15 @@ tbody tr:last-child td { border-bottom: 0; }
                                             </td>
                                             <td>
                                                 <?php if ($submission['status'] === 'pending'): ?>
-                                                    <button class="button" type="button" disabled>Chấm bài</button>
-                                                <?php elseif (trim((string) $submission['feedback']) !== ''): ?>
+                                                    <a class="button" href="grade.php?attempt_id=<?= (int) $submission['attempt_id'] ?>&amp;skill=<?= h($submission['skill']) ?>">Chấm bài</a>
+                                                <?php else: ?>
+                                                    <a class="button secondary" href="grade.php?attempt_id=<?= (int) $submission['attempt_id'] ?>&amp;skill=<?= h($submission['skill']) ?>">Xem điểm</a>
+                                                    <?php if (trim((string) $submission['feedback']) !== ''): ?>
                                                     <details class="feedback">
                                                         <summary>Xem nhận xét</summary>
                                                         <p><?= h($submission['feedback']) ?></p>
                                                     </details>
-                                                <?php else: ?>
-                                                    <span class="muted">—</span>
+                                                    <?php endif; ?>
                                                 <?php endif; ?>
                                             </td>
                                         </tr>
@@ -304,9 +305,7 @@ tbody tr:last-child td { border-bottom: 0; }
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($pendingCount > 0): ?>
-                        <p class="grading-hint">Chức năng mở bài và nhập điểm đang được chuẩn bị.</p>
-                    <?php endif; ?>
+
                 </section>
             <?php endif; ?>
         </div>

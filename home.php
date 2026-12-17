@@ -12,10 +12,34 @@ $studentCount = 0;
 $submittedCount = 0;
 $pendingCount = 0;
 
-$sql = "SELECT COUNT(*) AS total FROM users WHERE role = 'student'";
-$kq = mysqli_query($con, $sql);
-if ($kq) {
-    $studentCount = (int) $kq->fetch_assoc()['total'];
+if ($role === 'teacher') {
+    $sql = "SELECT COUNT(*) AS total FROM users WHERE role = 'student'";
+    $kq = mysqli_query($con, $sql);
+    if ($kq) {
+        $studentCount = (int) $kq->fetch_assoc()['total'];
+    }
+
+    // Mỗi lượt thi hoặc luyện tập đã nộp được tính là một bài.
+    $sql = "SELECT COUNT(*) AS total
+            FROM attempts
+            WHERE submitted_at IS NOT NULL";
+    $kq = mysqli_query($con, $sql);
+    if ($kq) {
+        $submittedCount = (int) $kq->fetch_assoc()['total'];
+    }
+
+    // Mỗi phần Writing/Speaking chưa có band được tính là một phần chờ chấm.
+    $sql = "SELECT COUNT(*) AS total
+            FROM attempts AS a
+            JOIN attempt_sections AS s ON s.attempt_id = a.id
+            LEFT JOIN grades AS g ON g.attempt_id = a.id AND g.skill = s.skill
+            WHERE a.submitted_at IS NOT NULL
+              AND s.skill IN ('writing', 'speaking')
+              AND g.band IS NULL";
+    $kq = mysqli_query($con, $sql);
+    if ($kq) {
+        $pendingCount = (int) $kq->fetch_assoc()['total'];
+    }
 }
 
 $ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : 'Thí sinh');
@@ -1112,8 +1136,8 @@ if (isset($_SESSION['flash_message'])) {
 
                     <section class="stats">
                         <article class="stat"><small>Tổng số tài khoản sinh viên</small><strong><?= $studentCount ?></strong></article>
-                        <article class="stat"><small>Tổng số bài đã nộp</small><strong><?= $submittedCount ?></strong></article>
-                        <article class="stat"><small>Bài đang chờ chấm</small><strong><?= $pendingCount ?></strong></article>
+                        <article class="stat"><small title="Mỗi lượt thi hoặc luyện tập đã nộp tính là một bài, gồm cả chờ chấm và đã chấm">Tổng số bài đã nộp</small><strong><?= $submittedCount ?></strong></article>
+                        <article class="stat"><small title="Mỗi phần Writing hoặc Speaking đã nộp nhưng chưa có điểm band">Phần Writing/Speaking chờ chấm</small><strong><?= $pendingCount ?></strong></article>
                     </section>
 
                     <section class="panel">

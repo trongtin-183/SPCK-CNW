@@ -272,14 +272,24 @@ body { margin:0; background:#f5f7fc; color:#26344d; font:14px/1.5 Arial,sans-ser
 a { color:#405bc9; text-decoration:none; }
 button,input,select,textarea { font:inherit; }
 .layout { min-height:100vh; display:grid; grid-template-columns:250px minmax(0,1fr); }
-.sidebar { position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; padding:22px 14px; background:#142544; }
-.logo { margin:4px 10px 24px; color:white; font-size:21px; font-weight:800; }
-.logo span { color:#93a7ff; }
-.nav-label { margin:16px 10px 6px; color:#a4b3ca; font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
-.sidebar nav a,.sidebar-bottom a { display:block; margin:3px 0; padding:10px 12px; border-radius:9px; color:#d7e0f0; transition:.18s; }
-.sidebar nav a:hover,.sidebar-bottom a:hover { background:#ffffff18; transform:translateX(2px); }
-.sidebar a.active { color:white; background:linear-gradient(110deg,#5067df,#7853c8); }
-.sidebar-bottom { margin-top:auto; padding-top:12px; border-top:1px solid #ffffff25; }
+.sidebar {
+  font-size:16px; line-height:normal;
+  position: sticky; top: 0; height: 100vh; padding: 22px 14px;
+  display: flex; flex-direction: column; overflow-y: auto;
+  color: #dce5f5; background: #142544;
+}
+.logo { display: block; margin: 5px 10px 25px; color: white; font-size: 20px; font-weight: 800; }
+.logo span { color: #93a7ff; }
+.nav-label { margin: 18px 10px 7px; color: #8292ad; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.nav a, .sidebar-bottom a {
+  display: flex; align-items: center; gap: 10px; margin: 4px 0; padding: 11px;
+  border-radius: 9px; color: #c1cce0; font-size: 13px; line-height: 1.4; transition: .2s;
+}
+.nav a span { flex: 0 0 18px; text-align: center; }
+.nav a:hover, .sidebar-bottom a:hover { color: white; background: #ffffff14; transform: translateX(3px); }
+.nav a.active { color: white; background: linear-gradient(110deg, #526df5, #8559e8); }
+.sidebar-bottom { margin-top: auto; padding-top: 12px; border-top: 1px solid #ffffff20; }
+main { min-width:0; }
 .topbar { padding:19px 28px; display:flex; justify-content:space-between; gap:15px; background:white; border-bottom:1px solid #e6eaf2; }
 .content { max-width:960px; margin:auto; padding:26px; animation:appear .3s ease; }
 h1 { margin:6px 0 18px; color:#142544; font-size:27px; }
@@ -306,11 +316,19 @@ button:disabled { cursor:not-allowed; opacity:.55; }
 .success { background:#e6f6ed; color:#186443; }
 [hidden] { display:none !important; }
 @keyframes appear { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media(max-width:900px) {
+  .layout { grid-template-columns:215px minmax(0,1fr); }
+}
 @media(max-width:720px) {
-  .layout { display:block; } .sidebar { position:static; height:auto; padding:12px; }
-  .logo { margin:0 8px 8px; } .sidebar nav,.sidebar-bottom { display:flex; overflow-x:auto; }
-  .sidebar nav a,.sidebar-bottom a { white-space:nowrap; } .nav-label { display:none; }
-  .sidebar-bottom { margin-top:6px; padding-top:4px; } .content,.topbar { padding:16px; }
+  .content,.topbar { padding:16px; }
+}
+@media(max-width:700px) {
+  .layout { display:block; }
+  .sidebar { position:static; height:auto; }
+  .nav { display:flex; gap:4px; overflow-x:auto; }
+  .nav-label,.sidebar-bottom { display:none; }
+  .nav a { flex:0 0 auto; }
+  .nav a span { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 </style>
@@ -319,19 +337,22 @@ button:disabled { cursor:not-allowed; opacity:.55; }
 <div class="layout">
   <aside class="sidebar">
     <a class="logo" href="../home.php">IELTS<span>Pathway</span></a>
-    <nav>
+
+    <nav class="nav">
       <p class="nav-label">Tổng quan</p>
-      <a href="../home.php">⌂ &nbsp; Trang chủ</a>
+      <a href="../home.php"><span>⌂</span>Trang chủ</a>
+
       <p class="nav-label">Quản lý</p>
-      <a href="students.php">Quản lý sinh viên</a>
-      <a href="submissions.php">Bài nộp và chấm điểm</a>
-      <a class="active" href="questions.php">Quản lý câu hỏi</a>
-      <a href="exams.php">Quản lý đề thi</a>
-      <a href="sessions.php">Quản lý ca thi</a>
+      <a href="students.php"><span>♙</span>Quản lý sinh viên</a>
+      <a href="submissions.php"><span>▤</span>Luyện tập và chấm điểm</a>
+      <a class="active" href="questions.php"><span>☷</span>Ngân hàng câu hỏi</a>
+      <a href="exams.php"><span>▦</span>Ngân hàng đề thi</a>
+      <a href="sessions.php"><span>◷</span>Kỳ thi chính thức</a>
     </nav>
+
     <div class="sidebar-bottom">
-      <a href="profile.php">Hồ sơ giảng viên</a>
-      <a href="../logout.php">Đăng xuất</a>
+      <a href="profile.php">⚙ &nbsp; Hồ sơ giảng viên</a>
+      <a href="../logout.php">⇥ &nbsp; Đăng xuất</a>
     </div>
   </aside>
 
