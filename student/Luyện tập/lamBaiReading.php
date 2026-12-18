@@ -10,7 +10,7 @@ if (($_SESSION['role'] ?? '') !== 'student') {
     http_response_code(403);
     exit("Bạn không có quyền truy cập.");
 }
-
+$ho_ten = $_SESSION['ho_ten'] ?? 'Thí sinh';
 require_once __DIR__ . '/../../config.php';
 
 if (!isset($_SESSION['reading_material_id'])) {
@@ -132,6 +132,60 @@ $_SESSION['reading_token'] ??= bin2hex(random_bytes(32));
             padding: 20px;
         }
 
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ffffff;
+            padding: 25px 30px;
+            border-radius: 18px;
+            border: 1px solid #dbe4f0;
+            margin-bottom: 24px;
+        }
+
+        .brand {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #2563eb;
+        }
+
+        .header h1 {
+            font-size: 30px;
+            margin: 10px 0;
+            color: #0f294d;
+        }
+
+        .student-name {
+            font-size: 15px;
+            color: #64748b;
+        }
+
+        .timer-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 15px 28px;
+            border-radius: 14px;
+            text-align: center;
+        }
+
+        .timer-label {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        .timer {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2563eb;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer.warning {
+            color: #dc2626;
+        }
+
         .audio-box,
         .question {
             background: white;
@@ -235,6 +289,21 @@ $_SESSION['reading_token'] ??= bin2hex(random_bytes(32));
 
         /* Giao diện điện thoại */
         @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 20px;
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .timer-box {
+                width: 100%;
+            }
+
             .reading-box {
                 padding: 18px;
             }
@@ -260,6 +329,32 @@ $_SESSION['reading_token'] ??= bin2hex(random_bytes(32));
 <body>
 
     <div class="container">
+        <div class="header">
+
+            <div>
+                <div class="brand">
+                    IELTS PATHWAY · THÍ SINH
+                </div>
+
+                <h1>Reading Practice</h1>
+
+                <div class="student-name">
+                    Thí sinh:
+                    <strong><?= e($ho_ten) ?></strong>
+                </div>
+            </div>
+
+            <div class="timer-box">
+                <div class="timer-label">
+                    Thời gian còn lại
+                </div>
+
+                <div class="timer" id="timer">
+                    40:00
+                </div>
+            </div>
+
+        </div>
         <div class="reading-box">
             <h1 class="reading-title">
                 <?= e($material['title']) ?>

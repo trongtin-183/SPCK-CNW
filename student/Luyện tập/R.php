@@ -29,7 +29,7 @@ $sql = "
             WHERE q.material_id = m.id
             AND q.skill = 'reading'
         )
-
+    WHERE t.id <> 11
     GROUP BY t.id, t.name
     ORDER BY t.id ASC
 ";
