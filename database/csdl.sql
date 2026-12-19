@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 15, 2026 at 09:48 AM
+-- Generation Time: Dec 19, 2026 at 10:25 AM
 -- Server version: 8.0.30
 -- PHP Version: 8.1.10
 
@@ -141,16 +141,6 @@ CREATE TABLE `exam_questions` (
 --
 
 INSERT INTO `exam_questions` (`exam_id`, `question_id`, `position`) VALUES
-(5, 18, 11),
-(5, 19, 12),
-(5, 20, 13),
-(5, 21, 14),
-(5, 22, 15),
-(5, 23, 16),
-(5, 24, 17),
-(5, 25, 18),
-(5, 26, 19),
-(5, 27, 20),
 (5, 28, 31),
 (5, 29, 32),
 (5, 30, 33),
@@ -163,16 +153,6 @@ INSERT INTO `exam_questions` (`exam_id`, `question_id`, `position`) VALUES
 (5, 37, 40),
 (5, 38, 42),
 (5, 39, 44),
-(5, 40, 1),
-(5, 41, 2),
-(5, 42, 3),
-(5, 43, 4),
-(5, 44, 5),
-(5, 45, 6),
-(5, 46, 7),
-(5, 47, 8),
-(5, 48, 9),
-(5, 49, 10),
 (5, 50, 21),
 (5, 51, 22),
 (5, 52, 23),
@@ -209,7 +189,11 @@ CREATE TABLE `exam_sessions` (
 INSERT INTO `exam_sessions` (`id`, `title`, `started_at`, `entry_deadline_at`, `ended_at`, `capacity`, `status`) VALUES
 (6, 'Kỳ thi tốt nghiệp', '3345-12-04 16:32:00', '3345-12-04 16:42:00', '3345-12-04 19:07:00', 33, 'scheduled'),
 (7, '32332', '4444-12-31 16:23:00', '4444-12-31 16:33:00', '4444-12-31 18:58:00', 33, 'cancelled'),
-(8, '123', '2026-12-12 22:20:00', '2026-12-12 22:30:00', '2026-12-13 00:55:00', 333, 'scheduled');
+(8, '123', '2026-12-12 22:20:00', '2026-12-12 22:30:00', '2026-12-13 00:55:00', 333, 'scheduled'),
+(9, 'ki thi', '2026-12-17 14:00:00', '2026-12-17 14:10:00', '2026-12-17 16:35:00', 39, 'cancelled'),
+(10, 'kì thi 123', '2026-12-17 15:00:00', '2026-12-17 15:10:00', '2026-12-17 17:35:00', 222, 'cancelled'),
+(11, '32321', '2026-12-17 13:30:00', '2026-12-17 13:40:00', '2026-12-17 16:05:00', 222, 'scheduled'),
+(12, 'trongtin183', '2026-12-17 13:55:00', '2026-12-17 14:05:00', '2026-12-17 16:30:00', 22, 'scheduled');
 
 -- --------------------------------------------------------
 
@@ -222,6 +206,14 @@ CREATE TABLE `exam_session_registrations` (
   `user_id` int NOT NULL,
   `registered_at` timestamp NOT NULL ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `exam_session_registrations`
+--
+
+INSERT INTO `exam_session_registrations` (`session_id`, `user_id`, `registered_at`) VALUES
+(9, 11, '2026-12-17 06:26:20'),
+(10, 11, '2026-12-17 06:31:23');
 
 -- --------------------------------------------------------
 
@@ -274,10 +266,9 @@ CREATE TABLE `materials` (
 --
 
 INSERT INTO `materials` (`id`, `skill`, `title`, `topic_id`, `content`, `audio_path`) VALUES
-(16, 'listening', 'nghe đi rồi biết', 1, NULL, 'audio/section_4_14493b1299.wav'),
 (17, 'reading', '1', 1, '1', NULL),
-(18, 'listening', '321', 10, NULL, 'audio/Track 2 Test 1 Section 1.mp3'),
-(19, 'reading', '32', 9, '1321', NULL);
+(19, 'reading', '32', 9, '1321', NULL),
+(20, 'listening', '321', 5, NULL, 'audio/IELTS Listening Test 97.mp3');
 
 -- --------------------------------------------------------
 
@@ -302,16 +293,6 @@ CREATE TABLE `questions` (
 --
 
 INSERT INTO `questions` (`id`, `material_id`, `topic_id`, `skill`, `position`, `question_type`, `content`, `correct_answer`, `explanation`) VALUES
-(18, 16, NULL, 'listening', 1, 'multiple_select', '3213', NULL, 'không'),
-(19, 16, NULL, 'listening', 2, 'multiple_select', '6653', NULL, NULL),
-(20, 16, NULL, 'listening', 3, 'fill_blank', '321', '321', '2321'),
-(21, 16, NULL, 'listening', 4, 'multiple_select', '321', NULL, '22'),
-(22, 16, NULL, 'listening', 5, 'multiple_choice', '3232', NULL, '3232'),
-(23, 16, NULL, 'listening', 6, 'multiple_choice', '32131', NULL, '333'),
-(24, 16, NULL, 'listening', 7, 'multiple_choice', '13213', NULL, NULL),
-(25, 16, NULL, 'listening', 8, 'multiple_choice', '43244', NULL, '3'),
-(26, 16, NULL, 'listening', 9, 'multiple_choice', '3635', NULL, '6'),
-(27, 16, NULL, 'listening', 10, 'multiple_choice', '36', NULL, '6'),
 (28, 17, NULL, 'reading', 1, 'multiple_choice', '1', NULL, '1123'),
 (29, 17, NULL, 'reading', 2, 'multiple_select', '321', NULL, '213213'),
 (30, 17, NULL, 'reading', 3, 'matching', '3213', '[{\"left\":\"12\",\"right\":\"213\"},{\"left\":\"2132\",\"right\":\"213\"}]', '12312'),
@@ -324,16 +305,6 @@ INSERT INTO `questions` (`id`, `material_id`, `topic_id`, `skill`, `position`, `
 (37, 17, NULL, 'reading', 10, 'fill_blank', '543', '534', '53453'),
 (38, NULL, 5, 'writing', NULL, 'writing_prompt', 'okkkk', NULL, NULL),
 (39, NULL, 3, 'speaking', NULL, 'speaking_prompt', '3', NULL, NULL),
-(40, 18, NULL, 'listening', 1, 'fill_blank', '32', '1321', '32132'),
-(41, 18, NULL, 'listening', 2, 'multiple_choice', '3213', NULL, '3'),
-(42, 18, NULL, 'listening', 3, 'multiple_choice', '2132', NULL, '321321'),
-(43, 18, NULL, 'listening', 4, 'multiple_choice', '31232', NULL, NULL),
-(44, 18, NULL, 'listening', 5, 'fill_blank', '321', '321', '321'),
-(45, 18, NULL, 'listening', 6, 'multiple_select', '32', NULL, '321'),
-(46, 18, NULL, 'listening', 7, 'matching', '321', '[{\"left\":\"321\",\"right\":\"32132\"},{\"left\":\"321321\",\"right\":\"1\"}]', '321'),
-(47, 18, NULL, 'listening', 8, 'fill_blank', '21', '3321', '31'),
-(48, 18, NULL, 'listening', 9, 'multiple_choice', '32', NULL, NULL),
-(49, 18, NULL, 'listening', 10, 'fill_blank', '12', '1321', '32132'),
 (50, 19, NULL, 'reading', 1, 'matching', '1321', '[{\"left\":\"321\",\"right\":\"321\"},{\"left\":\"1321\",\"right\":\"32\"}]', '321'),
 (51, 19, NULL, 'reading', 2, 'multiple_select', '1321', NULL, '312'),
 (52, 19, NULL, 'reading', 3, 'multiple_select', '1321', NULL, '321'),
@@ -345,7 +316,22 @@ INSERT INTO `questions` (`id`, `material_id`, `topic_id`, `skill`, `position`, `
 (58, 19, NULL, 'reading', 9, 'multiple_select', '435', NULL, '543'),
 (59, 19, NULL, 'reading', 10, 'fill_blank', '43', '435', '444'),
 (60, NULL, 1, 'writing', NULL, 'writing_prompt', '442343', NULL, NULL),
-(61, NULL, 1, 'speaking', NULL, 'speaking_prompt', '5435', NULL, NULL);
+(61, NULL, 1, 'speaking', NULL, 'speaking_prompt', '5435', NULL, NULL),
+(62, 20, NULL, 'listening', 1, 'multiple_choice', '32', NULL, NULL),
+(63, 20, NULL, 'listening', 2, 'matching', '32', '[{\"left\":\"1321\",\"right\":\"1321\"},{\"left\":\"21321\",\"right\":\"321\"}]', '321'),
+(64, 20, NULL, 'listening', 3, 'fill_blank', '1321', '32132', '1321'),
+(65, 20, NULL, 'listening', 4, 'fill_blank', '321', '321', '121'),
+(66, 20, NULL, 'listening', 5, 'multiple_choice', '1', NULL, NULL),
+(67, 20, NULL, 'listening', 6, 'fill_blank', '321', '321', '321'),
+(68, 20, NULL, 'listening', 7, 'matching', '321', '[{\"left\":\"321\",\"right\":\"1\"},{\"left\":\"321\",\"right\":\"21\"}]', '212'),
+(69, 20, NULL, 'listening', 8, 'fill_blank', '213', '321', '1321'),
+(70, 20, NULL, 'listening', 9, 'fill_blank', '32132', '12122', '2132'),
+(71, 20, NULL, 'listening', 10, 'multiple_select', '21', NULL, '2'),
+(72, NULL, 3, 'writing', NULL, 'writing_prompt', '221', NULL, NULL),
+(73, NULL, 10, 'writing', NULL, 'writing_prompt', '2222', NULL, NULL),
+(74, NULL, 3, 'writing', NULL, 'writing_prompt', '222', NULL, NULL),
+(75, NULL, 3, 'speaking', NULL, 'speaking_prompt', '221', NULL, NULL),
+(76, NULL, 4, 'writing', NULL, 'writing_prompt', 'ww', NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -366,42 +352,6 @@ CREATE TABLE `question_options` (
 --
 
 INSERT INTO `question_options` (`id`, `question_id`, `option_label`, `option_content`, `is_correct`) VALUES
-(17, 18, 'A', '321', 0),
-(18, 18, 'B', '321', 1),
-(19, 18, 'C', '32', 1),
-(20, 18, 'D', '122', 0),
-(21, 19, 'A', 'q', 1),
-(22, 19, 'B', '5435', 1),
-(23, 19, 'C', '2', 0),
-(24, 19, 'D', 't4', 0),
-(25, 21, 'A', '1', 1),
-(26, 21, 'B', '11', 1),
-(27, 21, 'C', '1', 0),
-(28, 21, 'D', '1', 0),
-(29, 22, 'A', '2313', 0),
-(30, 22, 'B', '213', 0),
-(31, 22, 'C', '131', 1),
-(32, 22, 'D', '323', 0),
-(33, 23, 'A', '32', 0),
-(34, 23, 'B', '3213', 0),
-(35, 23, 'C', '13', 1),
-(36, 23, 'D', '13', 0),
-(37, 24, 'A', '321', 0),
-(38, 24, 'B', '31', 1),
-(39, 24, 'C', '31', 0),
-(40, 24, 'D', '3232', 0),
-(41, 25, 'A', '7', 0),
-(42, 25, 'B', '65467', 0),
-(43, 25, 'C', '5464', 1),
-(44, 25, 'D', '46', 0),
-(45, 26, 'A', '6', 1),
-(46, 26, 'B', '36', 0),
-(47, 26, 'C', '35', 0),
-(48, 26, 'D', '35', 0),
-(49, 27, 'A', '3', 0),
-(50, 27, 'B', '6', 0),
-(51, 27, 'C', '636', 1),
-(52, 27, 'D', '3', 0),
 (53, 28, 'A', '1', 0),
 (54, 28, 'B', '1', 0),
 (55, 28, 'C', '1', 0),
@@ -422,23 +372,6 @@ INSERT INTO `question_options` (`id`, `question_id`, `option_label`, `option_con
 (70, 36, 'B', '35', 0),
 (71, 36, 'C', '543', 1),
 (72, 36, 'D', '543', 0),
-(73, 41, 'A', '21', 0),
-(74, 41, 'B', '32', 1),
-(75, 41, 'C', '132132', 0),
-(76, 41, 'D', '2132', 0),
-(77, 42, 'B', '321', 1),
-(78, 42, 'C', '32', 0),
-(79, 42, 'D', '1321', 0),
-(80, 43, 'A', '213', 0),
-(81, 43, 'B', '13', 0),
-(82, 43, 'C', '21', 1),
-(83, 45, 'A', '1312', 1),
-(84, 45, 'B', '1232', 1),
-(85, 45, 'D', '321', 0),
-(86, 48, 'A', '321', 0),
-(87, 48, 'B', '13', 1),
-(88, 48, 'C', '21', 0),
-(89, 48, 'D', '321', 0),
 (90, 51, 'A', '321', 0),
 (91, 51, 'B', '21321', 1),
 (92, 51, 'C', '321', 1),
@@ -453,7 +386,19 @@ INSERT INTO `question_options` (`id`, `question_id`, `option_label`, `option_con
 (101, 58, 'A', '5', 1),
 (102, 58, 'B', '4354343', 0),
 (103, 58, 'C', '543', 1),
-(104, 58, 'D', '543', 0);
+(104, 58, 'D', '543', 0),
+(105, 62, 'A', '13', 0),
+(106, 62, 'B', '321', 0),
+(107, 62, 'C', '321321', 1),
+(108, 62, 'D', '21', 0),
+(109, 66, 'A', '13', 0),
+(110, 66, 'B', '21', 1),
+(111, 66, 'C', '1321', 0),
+(112, 66, 'D', '32', 0),
+(113, 71, 'A', '3', 0),
+(114, 71, 'B', '321', 1),
+(115, 71, 'C', '32', 1),
+(116, 71, 'D', '123231', 0);
 
 -- --------------------------------------------------------
 
@@ -646,7 +591,7 @@ ALTER TABLE `exams`
 -- AUTO_INCREMENT for table `exam_sessions`
 --
 ALTER TABLE `exam_sessions`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT for table `grades`
@@ -658,19 +603,19 @@ ALTER TABLE `grades`
 -- AUTO_INCREMENT for table `materials`
 --
 ALTER TABLE `materials`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
 
 --
 -- AUTO_INCREMENT for table `questions`
 --
 ALTER TABLE `questions`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=62;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=77;
 
 --
 -- AUTO_INCREMENT for table `question_options`
 --
 ALTER TABLE `question_options`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=105;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=117;
 
 --
 -- AUTO_INCREMENT for table `topics`
