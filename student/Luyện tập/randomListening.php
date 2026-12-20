@@ -1,5 +1,5 @@
 <?php
-session_start();
+session_start(['gc_maxlifetime' => 3600]);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../../login.php");
@@ -92,6 +92,9 @@ $_SESSION['listening_topic_id'] =
     (int)$material['topic_id'];
 
 $_SESSION['listening_start_time'] = time();
+$_SESSION['listening_token'] = bin2hex(random_bytes(32));
+$_SESSION['listening_owner'] = $_SESSION['user_id'];
+$_SESSION['listening_draft'] = [];
 
 // Chuyển sang trang làm bài
 header("Location: lamBaiNghe.php");

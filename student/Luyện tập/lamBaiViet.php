@@ -16,7 +16,8 @@ require_once __DIR__ . '/../../config.php';
 $ho_ten = $_SESSION['ho_ten'] ?? 'Thí sinh';
 
 // Kiểm tra đề Writing đã random
-if (!isset($_SESSION['writing_question_id'])) {
+if (!isset($_SESSION['writing_question_id'], $_SESSION['writing_start_time'], $_SESSION['writing_token'])
+    || ($_SESSION['writing_owner'] ?? null) !== (int)$_SESSION['user_id']) {
     header("Location: W.php");
     exit;
 }
@@ -52,9 +53,9 @@ if (!$question) {
 }
 
 // Thời gian làm bài
-$_SESSION['writing_start_time'] ??= time();
 
-$duration = 40 * 60;
+
+$duration = 60 * 60;
 
 $remainingTime = max(
     0,
@@ -62,7 +63,7 @@ $remainingTime = max(
 );
 
 // Token nộp bài
-$_SESSION['writing_token'] ??= bin2hex(random_bytes(32));
+
 
 function e($value): string
 {
@@ -555,7 +556,7 @@ function updateWordCount() {
 
 answer.addEventListener("input", updateWordCount);
 const draftKey =
-    "writing_draft_<?= (int)$_SESSION['user_id'] ?>_<?= (int)$question_id ?>";
+    "writing_draft_<?= (int)$_SESSION['user_id'] ?>_<?= (int)$question_id ?>_<?= hash('sha256', $_SESSION['writing_token']) ?>";
 
 try {
     const savedDraft = localStorage.getItem(draftKey);
@@ -577,7 +578,7 @@ answer.addEventListener("input", function () {
 
         localStorage.setItem(draftKey, answer.value);
 
-        saveStatus.textContent = "✓ Đã lưu bản nháp";
+        saveStatus.textContent = "✓ Đã lưu trên trình duyệt này";
 
         saveStatus.style.color = "#16a34a";
 
@@ -636,7 +637,7 @@ writingForm.addEventListener("submit", function (event) {
 
     let message = "Bạn có chắc chắn muốn nộp bài không?";
 
-    if (count === 0 && !answer.readOnly) {
+    if (count === 0) {
 
         event.preventDefault();
 
@@ -666,6 +667,13 @@ writingForm.addEventListener("submit", function (event) {
 
     submitBtn.textContent = "Đang nộp bài...";
 
+});
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Nộp bài';
+        updateTimer();
+    }
 });
 </script>
 

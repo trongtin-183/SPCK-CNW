@@ -1,5 +1,5 @@
 <?php
-session_start();
+session_start(['gc_maxlifetime' => 3600]);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../../login.php");
@@ -13,15 +13,15 @@ if (($_SESSION['role'] ?? '') !== 'student') {
 
 require_once __DIR__ . '/../../config.php';
 
-if (
-    $_SERVER['REQUEST_METHOD'] !== 'POST'
-    || !isset($_SESSION['reading_material_id'])
-    || !isset($_SESSION['reading_token'])
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_SESSION['reading_material_id']) || !isset($_SESSION['reading_token'])
+    || !isset($_SESSION['reading_start_time'])
+    || ($_SESSION['reading_owner'] ?? null) !== $_SESSION['user_id']
     || !is_string($_POST['token'] ?? null)
     || !hash_equals($_SESSION['reading_token'], $_POST['token'])
     || (int)($_POST['material_id'] ?? 0)
-        !== (int)$_SESSION['reading_material_id']
+    !== (int)$_SESSION['reading_material_id']
 ) {
+    http_response_code(403);
     exit("Phiên làm bài không hợp lệ.");
 }
 
@@ -32,6 +32,23 @@ $answers = $_POST['answers'] ?? [];
 if (!is_array($answers)) {
     $answers = [];
 }
+
+$deadline = $_SESSION['reading_start_time'] + 40 * 60;
+$now = time();
+if (isset($_POST['save_draft'])) {
+    if ($now < $deadline) {
+        $_SESSION['reading_draft'] = $answers;
+    }
+    header('Content-Type: application/json');
+    echo json_encode(['remaining' => max(0, $deadline - $now)]);
+    exit;
+}
+// Dành 5 giây cho yêu cầu nộp bài đang truyền qua mạng.
+$late = $now > $deadline + 5;
+if ($late) {
+    $answers = $_SESSION['reading_draft'] ?? [];
+}
+$draftKey = 'reading_' . hash('sha256', $_SESSION['reading_token']);
 
 $sql = "
     SELECT id, question_type, correct_answer
@@ -150,6 +167,7 @@ $score = $total > 0
     : 0;
 
 unset(
+    $_SESSION['reading_draft'], $_SESSION['reading_owner'],
     $_SESSION['reading_material_id'],
     $_SESSION['reading_topic_id'],
     $_SESSION['reading_start_time'],
@@ -161,12 +179,18 @@ unset(
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Kết quả luyện nghe</title>
+    <title>Kết quả luyện đọc</title>
 </head>
 
 <body style="text-align:center; font-family:Arial; padding:50px">
 
-    <h1>Kết quả luyện nghe</h1>
+    <h1>Kết quả luyện đọc</h1>
+    <?php if ($late): ?>
+        <p>Đã hết giờ. Hệ thống chấm theo bản lưu trên máy chủ trước hạn.</p>
+    <?php endif; ?>
+    <script>
+    try { sessionStorage.removeItem(<?= json_encode($draftKey) ?>); } catch (e) {}
+    </script>
 
     <h2 style="color:#2563eb">
         <?= $score ?> / 10 điểm

@@ -40,6 +40,7 @@ $sql = "
     FROM questions q
 
     WHERE q.skill = 'writing'
+    AND q.question_type = 'writing_prompt'
 
     AND q.topic_id = ?
 
@@ -75,6 +76,7 @@ if (!$question) {
 $_SESSION['last_writing'][$topic_id] =
     (int)$question['id'];
 
+$_SESSION['writing_owner'] = (int)$_SESSION['user_id'];
 // Lưu ID câu hỏi Writing
 $_SESSION['writing_question_id'] =
     (int)$question['id'];

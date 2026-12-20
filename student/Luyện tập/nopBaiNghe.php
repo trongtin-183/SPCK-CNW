@@ -1,5 +1,5 @@
 <?php
-session_start();
+session_start(['gc_maxlifetime' => 3600]);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../../login.php");
@@ -13,15 +13,15 @@ if (($_SESSION['role'] ?? '') !== 'student') {
 
 require_once __DIR__ . '/../../config.php';
 
-if (
-    $_SERVER['REQUEST_METHOD'] !== 'POST'
-    || !isset($_SESSION['listening_material_id'])
-    || !isset($_SESSION['listening_token'])
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_SESSION['listening_material_id']) || !isset($_SESSION['listening_token'])
+    || !isset($_SESSION['listening_start_time'])
+    || ($_SESSION['listening_owner'] ?? null) !== $_SESSION['user_id']
     || !is_string($_POST['token'] ?? null)
     || !hash_equals($_SESSION['listening_token'], $_POST['token'])
     || (int)($_POST['material_id'] ?? 0)
-        !== (int)$_SESSION['listening_material_id']
+    !== (int)$_SESSION['listening_material_id']
 ) {
+    http_response_code(403);
     exit("Phiên làm bài không hợp lệ.");
 }
 
@@ -32,6 +32,23 @@ $answers = $_POST['answers'] ?? [];
 if (!is_array($answers)) {
     $answers = [];
 }
+
+$deadline = $_SESSION['listening_start_time'] + 40 * 60;
+$now = time();
+if (isset($_POST['save_draft'])) {
+    if ($now < $deadline) {
+        $_SESSION['listening_draft'] = $answers;
+    }
+    header('Content-Type: application/json');
+    echo json_encode(['remaining' => max(0, $deadline - $now)]);
+    exit;
+}
+// Dành 5 giây cho yêu cầu nộp bài đang truyền qua mạng.
+$late = $now > $deadline + 5;
+if ($late) {
+    $answers = $_SESSION['listening_draft'] ?? [];
+}
+$draftKey = 'listening_' . hash('sha256', $_SESSION['listening_token']);
 
 $sql = "
     SELECT id, question_type, correct_answer
@@ -150,6 +167,7 @@ $score = $total > 0
     : 0;
 
 unset(
+    $_SESSION['listening_draft'], $_SESSION['listening_owner'],
     $_SESSION['listening_material_id'],
     $_SESSION['listening_topic_id'],
     $_SESSION['listening_start_time'],
@@ -167,6 +185,16 @@ unset(
 <body style="text-align:center; font-family:Arial; padding:50px">
 
     <h1>Kết quả luyện nghe</h1>
+    <?php if ($late): ?>
+        <p>Đã hết giờ. Hệ thống chấm theo bản lưu trên máy chủ trước hạn.</p>
+    <?php endif; ?>
+    <script>
+    try {
+        const key = <?= json_encode($draftKey) ?>;
+        sessionStorage.removeItem(key);
+        sessionStorage.removeItem(key + '_audio');
+    } catch (e) {}
+    </script>
 
     <h2 style="color:#2563eb">
         <?= $score ?> / 10 điểm

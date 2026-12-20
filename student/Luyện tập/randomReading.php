@@ -1,5 +1,5 @@
 <?php
-session_start();
+session_start(['gc_maxlifetime' => 3600]);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../../login.php");
@@ -77,7 +77,7 @@ $result = $stmt->get_result();
 $material = $result->fetch_assoc();
 
 if (!$material) {
-    exit("Chủ đề này chưa có bài nghe phù hợp.");
+    exit("Chủ đề này chưa có bài đọc phù hợp.");
 }
 
 // Ghi nhớ đề vừa random
@@ -92,6 +92,9 @@ $_SESSION['reading_topic_id'] =
     (int)$material['topic_id'];
 
 $_SESSION['reading_start_time'] = time();
+$_SESSION['reading_token'] = bin2hex(random_bytes(32));
+$_SESSION['reading_owner'] = $_SESSION['user_id'];
+$_SESSION['reading_draft'] = [];
 
 // Chuyển sang trang làm bài
 header("Location: lamBaiReading.php");
