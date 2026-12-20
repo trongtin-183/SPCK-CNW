@@ -7,11 +7,25 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $role = $_SESSION['role'] ?? '';
+$ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : ($role === 'student' ? 'Thí sinh' : 'Quản trị viên'));
+
+$adminCounts = ['student' => 0, 'teacher' => 0];
+if ($role === 'admin') {
+    $sql = "SELECT role, COUNT(*) AS total
+            FROM users
+            WHERE role IN ('student', 'teacher')
+            GROUP BY role";
+
+    $result = $con->query($sql);
+
+    while ($row = $result->fetch_assoc()) {
+        $adminCounts[$row['role']] = (int) $row['total'];
+    }
+}
 
 $studentCount = 0;
 $submittedCount = 0;
 $pendingCount = 0;
-
 if ($role === 'teacher') {
     $sql = "SELECT COUNT(*) AS total FROM users WHERE role = 'student'";
     $kq = mysqli_query($con, $sql);
@@ -42,14 +56,10 @@ if ($role === 'teacher') {
     }
 }
 
-$ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : 'Thí sinh');
-
-
 $studentExams = []; //mang ca thi
 $examTimezone = new DateTimeZone('Asia/Ho_Chi_Minh');
 $flashMessage = ''; //biến thông báo
 $flashType = 'success';
-
 if ($role === 'student') {
     // Xử lý đăng ký ca thi
     if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($_POST['register_session_id'])) {
@@ -1096,9 +1106,86 @@ if (isset($_SESSION['flash_message'])) {
 </head>
 
 <body>
-    <!-- ===== GIAO DIỆN TRANG GIÁO VIÊN ===== -->
+    <!-- ===== GIAO DIỆN TRANG ADMIN ===== -->
+    <?php if ($role === 'admin'): ?>
+        <div class="layout">
+            <aside class="sidebar">
+                <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
 
-    <?php if ($role === 'teacher'): ?>
+                <nav class="nav">
+                    <p class="nav-label">Tổng quan</p>
+                    <a class="active" href="home.php"><span>⌂</span>Trang chủ</a>
+
+                    <p class="nav-label">Quản lý tài khoản</p>
+                    <a href="admin/users.php">
+                        <span>☷</span>Danh sách tài khoản
+                    </a>
+                    <a href="admin/user_create.php">
+                        <span>＋</span>Tạo tài khoản
+                    </a>
+                </nav>
+
+                <div class="sidebar-bottom">
+                    <a href="logout.php">⇥ &nbsp; Đăng xuất</a>
+                </div>
+            </aside>
+
+            <main class="main">
+                <header class="topbar">
+                    <span class="user">
+                        Xin chào, <?= htmlspecialchars($ho_ten, ENT_QUOTES, 'UTF-8') ?>
+                    </span>
+                </header>
+
+                <div class="content">
+                    <section class="welcome">
+                        <div>
+                            <h1>Trang quản trị</h1>
+                            <p>Theo dõi và quản lý tài khoản thí sinh, giảng viên.</p>
+                        </div>
+                        <a class="btn" href="admin/user_create.php">
+                            ＋ Tạo tài khoản
+                        </a>
+                    </section>
+
+                    <section class="stats">
+                        <article class="stat">
+                            <small>Tổng tài khoản thí sinh và giảng viên</small>
+                            <strong><?= array_sum($adminCounts) ?></strong>
+                        </article>
+
+                        <article class="stat">
+                            <small>Tổng số thí sinh</small>
+                            <strong><?= $adminCounts['student'] ?></strong>
+                        </article>
+
+                        <article class="stat">
+                            <small>Tổng số giảng viên</small>
+                            <strong><?= $adminCounts['teacher'] ?></strong>
+                        </article>
+                    </section>
+
+                    <section class="panel">
+                        <h2>Truy cập nhanh</h2>
+
+                        <div class="shortcuts">
+                            <a class="shortcut" href="admin/users.php">
+                                <strong>Danh sách tài khoản</strong>
+                                <small>Xem hồ sơ và đổi mật khẩu tài khoản</small>
+                            </a>
+
+                            <a class="shortcut" href="admin/user_create.php">
+                                <strong>Tạo tài khoản</strong>
+                                <small>Cấp tài khoản thí sinh hoặc giảng viên</small>
+                            </a>
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+
+    <!-- ===== GIAO DIỆN TRANG GIÁO VIÊN ===== -->
+    <?php elseif ($role === 'teacher'): ?>
         <div class="layout">
             <aside class="sidebar">
                 <a class="logo" href="home.php">IELTS<span>Pathway</span></a>
@@ -1153,7 +1240,7 @@ if (isset($_SESSION['flash_message'])) {
             </main>
         </div>
 
-        <!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== -->
+    <!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== -->
     <?php elseif ($role === 'student'): ?>
         <div class="layout">
             <aside class="sidebar">

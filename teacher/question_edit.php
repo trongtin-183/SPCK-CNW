@@ -31,10 +31,8 @@ $types = [
 $letters = ['A', 'B', 'C', 'D'];
 
 $questionId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
-$_SESSION['question_edit_token'] ??= bin2hex(random_bytes(32));
-$saved = (int) ($_SESSION['question_edit_saved'] ?? 0) === $questionId;
-if ($saved) {
+$daLuu = (int) ($_SESSION['question_edit_saved'] ?? 0) === $questionId;
+if ($daLuu) {
     unset($_SESSION['question_edit_saved']);
 }
 
@@ -49,9 +47,7 @@ $audioUrl = null;
 $inTransaction = false;
 
 try {
-    if (!$questionId) {
-        http_response_code(404);
-    } else {
+    if ($questionId) {
         $stmt = $con->prepare(
             'SELECT q.id, q.skill, q.position, q.topic_id, q.question_type, q.content,
                     q.correct_answer, q.explanation, m.title AS material_title,
@@ -64,15 +60,11 @@ try {
         $stmt->bind_param('i', $questionId);
         $stmt->execute();
         $question = $stmt->get_result()->fetch_assoc();
-
-        if (!$question) {
-            http_response_code(404);
-        }
     }
 
     if ($question) {
         $skill = $question['skill'];
-        $hasMaterial = in_array($skill, ['listening', 'reading'], true);
+        $hasMaterial = in_array($skill, ['listening', 'reading']);
         $type = $question['question_type'];
         $content = $question['content'];
         $explanation = $question['explanation'] ?? '';
@@ -120,12 +112,7 @@ try {
         }
     }
 
-    if ($question && $isPost) {
-        $token = fieldText($_POST['token'] ?? null);
-        if (!hash_equals($_SESSION['question_edit_token'], $token)) {
-            $errors[] = 'Phiên biểu mẫu đã hết hạn. Hãy tải lại trang rồi thử lại.';
-        }
-
+    if ($question && isset($_POST['btn-save'])) {
         $content = fieldText($_POST['content'] ?? null);
         $explanation = fieldText($_POST['explanation'] ?? null);
         $newOptions = [];
@@ -141,20 +128,15 @@ try {
         if (!$hasMaterial) {
             $type = $skill . '_prompt';
             $topicInput = $_POST['topic_id'] ?? '';
-            if ($topicInput === '' && $question['topic_id'] === null) {
-                // Cho phép sửa nội dung đề cũ chưa từng được gắn chủ đề.
-                $topicId = null;
-            } else {
-                $topicId = filter_var($topicInput, FILTER_VALIDATE_INT);
-                if (!$topicId || !isset($topics[$topicId])) {
-                    $errors[] = 'Vui lòng chọn một chủ đề hợp lệ.';
-                }
+
+            $topicId = filter_var($topicInput, FILTER_VALIDATE_INT);
+
+            if (!$topicId || !isset($topics[$topicId])) {
+                $errors[] = 'Vui lòng chọn một chủ đề hợp lệ.';
             }
         } else {
             $type = fieldText($_POST['question_type'] ?? null);
-            if (!isset($types[$type])) {
-                $errors[] = 'Dạng câu hỏi không hợp lệ.';
-            } elseif ($type === 'multiple_choice' || $type === 'multiple_select') {
+            if ($type === 'multiple_choice' || $type === 'multiple_select') {
                 $postedOptions = is_array($_POST['options'] ?? null) ? $_POST['options'] : [];
                 $selectedOptions = $type === 'multiple_choice'
                     ? [fieldText($_POST['single_correct'] ?? null)]
@@ -282,7 +264,7 @@ try {
         $con->rollback();
     }
     error_log($e->getMessage());
-    $errors[] = $isPost ? 'Chưa lưu được câu hỏi. Hãy thử lại.' : 'Chưa tải được đầy đủ dữ liệu câu hỏi.';
+    $errors[] = isset($_POST['btn-save']) ? 'Chưa lưu được câu hỏi. Hãy thử lại.' : 'Chưa tải được đầy đủ dữ liệu câu hỏi.';
     if (!$inTransaction) {
         $question = null;
         http_response_code(503);
@@ -384,7 +366,7 @@ audio { width:100%; margin-top:10px; }
       <a href="questions.php">← Danh sách câu hỏi</a>
       <h1>Chỉnh sửa câu hỏi<?= $question ? ' #' . h($questionId) : '' ?></h1>
 
-      <?php if ($saved): ?>
+      <?php if ($daLuu): ?>
         <p class="notice success" role="status">Đã lưu thay đổi.</p>
       <?php endif; ?>
       <?php if ($errors): ?>
@@ -427,7 +409,6 @@ audio { width:100%; margin-top:10px; }
         </section>
 
         <form method="post" action="question_edit.php?id=<?= h($questionId) ?>" id="questionForm">
-          <input type="hidden" name="token" value="<?= h($_SESSION['question_edit_token']) ?>">
           <section class="panel">
             <?php if ($hasMaterial): ?>
               <label for="questionType">Dạng câu hỏi</label>
@@ -503,7 +484,7 @@ audio { width:100%; margin-top:10px; }
           </section>
 
           <div class="buttons">
-            <button type="submit" class="primary">Lưu thay đổi</button>
+            <button type="submit" class="primary" name="btn-save" value="1">Lưu thay đổi</button>
             <a class="button" href="questions.php">Hủy</a>
           </div>
         </form>
