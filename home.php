@@ -9,8 +9,8 @@ if (!isset($_SESSION['user_id'])) {
 $role = $_SESSION['role'] ?? '';
 $ho_ten = $_SESSION['ho_ten'] ?? ($role === 'teacher' ? 'Giảng viên' : ($role === 'student' ? 'Thí sinh' : 'Quản trị viên'));
 
+$adminCounts = ['student' => 0, 'teacher' => 0];
 if ($role === 'admin') {
-    $adminCounts = ['student' => 0, 'teacher' => 0];
     $sql = "SELECT role, COUNT(*) AS total
             FROM users
             WHERE role IN ('student', 'teacher')
@@ -23,11 +23,10 @@ if ($role === 'admin') {
     }
 }
 
-
+$studentCount = 0;
+$submittedCount = 0;
+$pendingCount = 0;
 if ($role === 'teacher') {
-    $studentCount = 0;
-    $submittedCount = 0;
-    $pendingCount = 0;
     $sql = "SELECT COUNT(*) AS total FROM users WHERE role = 'student'";
     $kq = mysqli_query($con, $sql);
     if ($kq) {
@@ -57,12 +56,11 @@ if ($role === 'teacher') {
     }
 }
 
-
+$studentExams = []; //mang ca thi
+$examTimezone = new DateTimeZone('Asia/Ho_Chi_Minh');
+$flashMessage = ''; //biến thông báo
+$flashType = 'success';
 if ($role === 'student') {
-    $studentExams = []; //mang ca thi
-    $examTimezone = new DateTimeZone('Asia/Ho_Chi_Minh');
-    $flashMessage = ''; //biến thông báo
-    $flashType = 'success';
     // Xử lý đăng ký ca thi
     if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($_POST['register_session_id'])) {
         $sessionId = (int) $_POST['register_session_id'];
