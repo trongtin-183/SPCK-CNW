@@ -16,17 +16,19 @@ require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/examSessionAccess.php';
 
 $studentId = (int) $_SESSION['user_id'];
+$_SESSION['exam_csrf'] ??= bin2hex(random_bytes(32));
 $exams = [];
 $listError = '';
 
 try {
     $stmt = $con->prepare('
-    SELECT es.*,
+    SELECT es.*,a.id aid,a.submitted_at sent,
            es.started_at AS start_at,
            es.ended_at AS end_at
     FROM exam_session_registrations AS r
     INNER JOIN exam_sessions AS es
         ON es.id = r.session_id
+    LEFT JOIN attempts a ON a.session_id=es.id AND a.user_id=r.user_id
     WHERE r.user_id = ?
     ORDER BY es.started_at, es.id
 ');
@@ -41,8 +43,9 @@ try {
     unset($exam);
 
     $priority = ['Đang diễn ra' => 0, 'Sắp diễn ra' => 1];
-    usort($exams, static fn(array $a, array $b): int =>
-        ($priority[$a['schedule']['state']] ?? 2) <=> ($priority[$b['schedule']['state']] ?? 2)
+    usort(
+        $exams,
+        static fn(array $a, array $b): int => ($priority[$a['schedule']['state']] ?? 2) <=> ($priority[$b['schedule']['state']] ?? 2)
     );
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
@@ -52,13 +55,16 @@ try {
 ?>
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kỳ thi của tôi | IELTS Pathway</title>
 
     <style>
-        * { box-sizing: border-box; }
+        * {
+            box-sizing: border-box;
+        }
 
         body {
             margin: 0;
@@ -67,8 +73,15 @@ try {
             font: 16px/1.5 Arial, sans-serif;
         }
 
-        a { color: inherit; text-decoration: none; }
-        :focus-visible { outline: 3px solid #788aff; outline-offset: 3px; }
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        :focus-visible {
+            outline: 3px solid #788aff;
+            outline-offset: 3px;
+        }
 
         .topbar {
             background: white;
@@ -85,9 +98,20 @@ try {
             gap: 16px;
         }
 
-        .logo { font-size: 20px; font-weight: 800; }
-        .logo span { color: #4656d8; }
-        .home-link { color: #4656d8; font-size: 14px; font-weight: 700; }
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+        }
+
+        .logo span {
+            color: #4656d8;
+        }
+
+        .home-link {
+            color: #4656d8;
+            font-size: 14px;
+            font-weight: 700;
+        }
 
         main {
             max-width: 1080px;
@@ -102,8 +126,16 @@ try {
             color: white;
         }
 
-        h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); line-height: 1.2; }
-        .page-heading p { margin: 8px 0 0; color: #eef0ff; }
+        h1 {
+            margin: 0;
+            font-size: clamp(28px, 5vw, 40px);
+            line-height: 1.2;
+        }
+
+        .page-heading p {
+            margin: 8px 0 0;
+            color: #eef0ff;
+        }
 
         .section-heading {
             display: flex;
@@ -114,8 +146,16 @@ try {
             margin: 26px 0 12px;
         }
 
-        h2 { margin: 0; font-size: 20px; }
-        .timezone { margin: 0; color: #53627b; font-size: 13px; }
+        h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .timezone {
+            margin: 0;
+            color: #53627b;
+            font-size: 13px;
+        }
 
         .exam-list {
             display: grid;
@@ -135,8 +175,14 @@ try {
             box-shadow: 0 5px 18px #25375a0a;
         }
 
-        .exam-card.is-current { border-top-color: #5265ed; }
-        .exam-card h3 { margin: 0; font-size: 18px; }
+        .exam-card.is-current {
+            border-top-color: #5265ed;
+        }
+
+        .exam-card h3 {
+            margin: 0;
+            font-size: 18px;
+        }
 
         .schedule {
             display: grid;
@@ -148,10 +194,25 @@ try {
             background: #f3f5fc;
         }
 
-        dt { font-size: 13px; color: #53627b; }
-        dd { margin: 4px 0 0; }
-        .time { display: block; font-size: 22px; line-height: 1.2; }
-        .date { color: #53627b; font-size: 13px; }
+        dt {
+            font-size: 13px;
+            color: #53627b;
+        }
+
+        dd {
+            margin: 4px 0 0;
+        }
+
+        .time {
+            display: block;
+            font-size: 22px;
+            line-height: 1.2;
+        }
+
+        .date {
+            color: #53627b;
+            font-size: 13px;
+        }
 
         .exam-status {
             align-self: flex-start;
@@ -164,17 +225,53 @@ try {
             font-weight: 700;
         }
 
-        .exam-card.is-current .exam-status { color: #3447b8; background: #edf0ff; }
-        .list-message { padding: 16px; border: 1px solid #e3e9f3; border-radius: 10px; background: white; }
-        .list-message p { margin: 0; }
-        .list-message a { display: inline-block; margin-top: 8px; color: #3447b8; font-weight: 700; }
+        .exam-card.is-current .exam-status {
+            color: #3447b8;
+            background: #edf0ff;
+        }
+
+        .list-message {
+            padding: 16px;
+            border: 1px solid #e3e9f3;
+            border-radius: 10px;
+            background: white;
+        }
+
+        .list-message p {
+            margin: 0;
+        }
+
+        .list-message a {
+            display: inline-block;
+            margin-top: 8px;
+            color: #3447b8;
+            font-weight: 700;
+        }
 
         @media (max-width: 480px) {
-            .topbar-inner { padding: 13px 16px; }
-            main { padding: 18px 16px 32px; }
+            .topbar-inner {
+                padding: 13px 16px;
+            }
+
+            main {
+                padding: 18px 16px 32px;
+            }
+        }
+
+        .join {
+            display: inline-block;
+            border: 0;
+            background: #1d4ed8;
+            color: white;
+            border-radius: 10px;
+            padding: 12px 18px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none
         }
     </style>
 </head>
+
 <body>
     <header class="topbar">
         <div class="topbar-inner">
@@ -186,7 +283,7 @@ try {
     <main>
         <header class="page-heading">
             <h1>Kỳ thi của tôi</h1>
-            <p>Theo dõi lịch và trạng thái các ca bạn đã đăng ký.</p>
+            <p>Listening 40 phút · Reading 40 phút · Writing 60 phút · Speaking 15 phút.</p>
         </header>
 
         <section aria-labelledby="registered-title">
@@ -230,6 +327,18 @@ try {
                                 </div>
                             </dl>
                             <p class="exam-status"><?= examEscape($schedule['state']) ?></p>
+                            <?php if ($exam['aid']): ?>
+                                <a class="join" href="thi.php?id=<?= (int)$exam['aid'] ?>"><?= $exam['sent'] ? 'Xem bài đã nộp' : 'Tiếp tục / xem trạng thái' ?></a>
+                            <?php elseif ($schedule['state'] === 'Đang diễn ra' && time() < $schedule['start']->getTimestamp() + 600): ?>
+                                <form method="post" action="thi.php">
+                                    <input type="hidden" name="csrf" value="<?= $_SESSION['exam_csrf'] ?>">
+                                    <button class="join" name="session" value="<?= (int)$exam['id'] ?>">Vào thi</button>
+                                </form>
+                            <?php elseif ($schedule['state'] !== 'Đã hủy' && time() >= $schedule['start']->getTimestamp() + 600): ?>
+                                <strong>Vắng thi · Đã quá hạn vào ca</strong>
+                            <?php else: ?>
+                                <small>Vào thi trong 10 phút đầu. Tải lại trang khi đến giờ.</small>
+                            <?php endif; ?>
                         </article>
                     <?php endforeach; ?>
                 </div>
@@ -237,4 +346,5 @@ try {
         </section>
     </main>
 </body>
+
 </html>

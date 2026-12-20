@@ -22,7 +22,7 @@ function examSessionSchedule(array $session): array
 
     $end = !empty($endAt)
         ? new DateTimeImmutable($endAt, $timezone)
-        : $start->modify('+164 minutes');
+        : $start->modify('+155 minutes');
 
     $status = strtolower(trim($session['status'] ?? ''));
 

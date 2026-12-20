@@ -1,6 +1,8 @@
 <?php
 session_start();
 require_once __DIR__ . '/database.php';
+$con->query("SET time_zone='+07:00'");
+$_SESSION['exam_csrf'] ??= bin2hex(random_bytes(32));
 if (!isset($_SESSION['user_id'])) {
     header('Location: index.php');
     exit;
@@ -68,6 +70,7 @@ if ($role === 'student') {
         try {
             // BƯỚC 1: Bắt đầu giao dịch với database
             $con->begin_transaction();
+            if (!is_string($_POST['csrf']??null) || !hash_equals($_SESSION['exam_csrf'],$_POST['csrf'])) throw new Exception('Tải lại trang để đăng ký.');
             // BƯỚC 2: Kiểm tra ca thi có tồn tại không
             $sql = "SELECT * FROM exam_sessions WHERE id = ? FOR UPDATE";
             $stmt = $con->prepare($sql);
@@ -91,6 +94,7 @@ if ($role === 'student') {
 
             $endTime = new DateTimeImmutable($session['ended_at'], $examTimezone);
             $currentTime = new DateTimeImmutable('now', $examTimezone);
+            if ($currentTime >= (new DateTimeImmutable($session['started_at'],$examTimezone))->modify('+10 minutes')) throw new Exception('Đã hết hạn vào thi.');
             if (in_array($status, ['closed', 'ended', 'completed'], true) || $endTime <= $currentTime) {
                 throw new Exception('Ca thi đã kết thúc hoặc đóng đăng ký.');
             }
@@ -1363,15 +1367,15 @@ if (isset($_SESSION['flash_message'])) {
                                                     Ca thi đã kết thúc
                                                 </button>
                                             <?php elseif ($isRegistered): ?>
-                                                <button class="student-action" disabled>
-                                                    Bạn đã đăng ký
-                                                </button>
+                                                <a class="student-action" href="student/kiThi.php">Xem ca đã đăng ký →</a>
+                                            <?php elseif ($currentTime >= $startTime->modify('+10 minutes')): ?>
+                                                <button class="student-action" disabled>Đã hết hạn vào thi</button>
                                             <?php elseif ($isFull): ?>
                                                 <button class="student-action" disabled>
                                                     Ca thi đã đủ người
                                                 </button>
                                             <?php else: ?>
-                                                <form method="POST" action="home.php#student-exams">
+                                                <form method="POST" action="home.php#student-exams"><input type="hidden" name="csrf" value="<?= $_SESSION['exam_csrf'] ?>">
                                                     <input
                                                         type="hidden"
                                                         name="register_session_id"
