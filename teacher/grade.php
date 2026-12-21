@@ -143,8 +143,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attempt && !$loadError) {
         }
     }
     if (!$errors) {
-        // Mỗi tiêu chí và mỗi task có trọng số bằng nhau trong bản mô phỏng.
-        $band = round(($total / (count($targets) * 4)) * 2) / 2;
+        // Tính trung bình các điểm tiêu chí, mỗi task có 4 tiêu chí, làm tròn 0.5 gần nhất.
+        $average = $total / (count($targets) * 4);
+        // Nếu là Writing và có 2 task, tính trung bình có trọng số: Task 1 = 1, Task 2 = 2.
+        if ($skill === 'writing' && count($targets) === 2) {
+            $task1Score = array_sum($scores[1]) / 4;
+            $task2Score = array_sum($scores[2]) / 4;
+
+            $average = ($task1Score + 2 * $task2Score) / 3;
+        }
+
+        // Áp dụng quy tắc làm tròn 0.5 của dự án.
+        $band = round($average * 2) / 2;
         $graderId = (int) $_SESSION['user_id'];
         $transactionStarted = false;
         try {
@@ -185,6 +195,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attempt && !$loadError) {
                         $stmt->execute();
                     }
                 }
+                // Cập nhật trạng thái lượt làm bài sang "graded" nếu đã nộp và có đủ điểm cho tất cả các tiêu chí.
+                $stmt = $con->prepare("
+                    UPDATE attempts AS a SET status = 'graded'
+                    WHERE a.id = ? AND a.status IN ('submitted', 'pending', 'grading')
+                    AND a.submitted_at IS NOT NULL
+                    AND (SELECT COUNT(*) FROM grades WHERE attempt_id = a.id AND band IS NOT NULL)
+                        = IF(a.exam_id IS NULL AND a.session_id IS NULL, 1, 4)
+                ");
+                $stmt->bind_param('i', $attemptId);
+                $stmt->execute();
                 $con->commit();
                 header('Location: grade.php?attempt_id=' . $attemptId . '&skill=' . $skill . '&saved=1', true, 303);
                 exit;
@@ -364,7 +384,20 @@ audio { width:100%; margin:10px 0; }
                             <legend><?= h($targetLabel) ?></legend>
                             <?php foreach ($criteria[$skill] as $code => $label): ?>
                                 <label class="score-row"><?= h($label) ?>
-                                    <select class="criterion-score" name="scores[<?= $targetNo ?>][<?= h($code) ?>]" required>
+                                    <?php
+                                    $weight = 1;
+                                    if (
+                                        $skill === 'writing'
+                                        && count($targets) === 2
+                                        && (int) $targetNo === 2
+                                    ) {
+                                        $weight = 2;
+                                    }
+                                    ?>
+                                    <select class="criterion-score"
+                                            name="scores[<?= $targetNo ?>][<?= h($code) ?>]"
+                                            data-weight="<?= $weight ?>"
+                                            required>
                                         <option value="">Chọn</option>
                                         <?php for ($half = 0; $half <= 18; $half++): ?>
                                             <?php $value = number_format($half / 2, 1, '.', ''); $selected = $scores[$targetNo][$code] ?? ''; ?>
@@ -397,11 +430,20 @@ audio { width:100%; margin:10px 0; }
 <script>
 const scoreInputs = [...document.querySelectorAll('.criterion-score')];
 function updateBand() {
-    const complete = scoreInputs.length > 0 && scoreInputs.every(input => input.value !== '');
+    const complete = scoreInputs.length > 0
+        && scoreInputs.every(input => input.value !== '');
     let band = '—';
     if (complete) {
-        const total = scoreInputs.reduce((sum, input) => sum + Number(input.value), 0);
-        band = (Math.round(total / scoreInputs.length * 2) / 2).toFixed(1);
+        let weightedTotal = 0;
+        let totalWeight = 0;
+        scoreInputs.forEach(input => {
+            const score = Number(input.value);
+            const weight = Number(input.dataset.weight || 1);
+            weightedTotal += score * weight;
+            totalWeight += weight;
+        });
+        const average = weightedTotal / totalWeight;
+        band = (Math.round(average * 2) / 2).toFixed(1);
     }
     document.getElementById('bandPreview').textContent = band;
 }

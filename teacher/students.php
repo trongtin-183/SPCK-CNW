@@ -16,7 +16,7 @@ function statusLabel($status) {
     $labels = [
         'in_progress' => 'Đang làm',
         'submitted' => 'Đã nộp',
-        'grading' => 'Chờ chấm',
+        'pending' => 'Chờ chấm',
         'graded' => 'Đã chấm'
     ];
 
@@ -42,11 +42,30 @@ if ($studentId) {
     if ($student) {
         $stmt = $con->prepare(
             "SELECT a.id, a.exam_id, a.started_at, a.submitted_at,
-                    a.status, e.title AS exam_title
-             FROM attempts AS a
-             LEFT JOIN exams AS e ON e.id = a.exam_id
-             WHERE a.user_id = ?
-             ORDER BY a.started_at DESC"
+                    a.status, e.title AS exam_title,
+                    CASE
+                        WHEN a.exam_id IS NULL
+                            AND a.session_id IS NULL
+                            AND g.graded_skills = 1
+                            THEN g.average_band
+                        WHEN (a.exam_id IS NOT NULL OR a.session_id IS NOT NULL)
+                            AND g.graded_skills = 4
+                            THEN ROUND(g.average_band * 2) / 2
+                        ELSE NULL
+                    END AS score
+            FROM attempts AS a
+            LEFT JOIN exams AS e ON e.id = a.exam_id
+            LEFT JOIN (
+                SELECT attempt_id,
+                        COUNT(DISTINCT skill) AS graded_skills,
+                        AVG(band) AS average_band
+                FROM grades
+                WHERE band IS NOT NULL
+                  AND skill IN ('listening', 'reading', 'writing', 'speaking')
+                GROUP BY attempt_id
+            ) AS g ON g.attempt_id = a.id
+            WHERE a.user_id = ?
+            ORDER BY a.started_at DESC"
         );
         $stmt->bind_param('i', $studentId);
         $stmt->execute();
@@ -74,7 +93,7 @@ if ($studentId) {
 
 $fullName = $_SESSION['ho_ten'] ?? 'Giảng viên';
 $submittedCount = count(array_filter($attempts, function ($item) {
-    return in_array($item['status'], ['submitted', 'grading', 'graded'], true);
+    return $item['submitted_at'] !== null;
 }));
 ?>
 <!DOCTYPE html>
@@ -226,7 +245,7 @@ a { text-decoration: none; }
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>Loại bài</th><th>Tên đề/bài</th><th>Bắt đầu</th><th>Nộp bài</th><th>Trạng thái</th><th>Điểm</th></tr>
+                <tr><th>Loại bài</th><th>Tên đề/bài</th><th>Bắt đầu</th><th>Nộp bài</th><th>Trạng thái</th><th>Band</th></tr>
               </thead>
               <tbody>
               <?php if ($attempts): ?>
@@ -242,7 +261,7 @@ a { text-decoration: none; }
                     <td><?= h($attempt['started_at']) ?></td>
                     <td><?= h($attempt['submitted_at'] ?? '—') ?></td>
                     <td><span class="badge <?= h($statusClass) ?>"><?= h(statusLabel($attempt['status'])) ?></span></td>
-                    <td><?= $attempt['score'] !== null ? h($attempt['score']) : 'Chưa có' ?></td>
+                    <td><?= $attempt['score'] !== null ? h(number_format((float) $attempt['score'], 1)) : 'Chưa có' ?></td>
                   </tr>
                 <?php endforeach; ?>
               <?php else: ?>
