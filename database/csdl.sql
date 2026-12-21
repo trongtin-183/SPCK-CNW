@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 21, 2026 at 10:45 AM
+-- Generation Time: Dec 21, 2026 at 02:14 PM
 -- Server version: 8.0.30
 -- PHP Version: 8.1.10
 
@@ -847,9 +847,12 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `username`, `password`, `ho_ten`, `role`, `created_at`) VALUES
-(1, '123', '$2y$10$x/0RO.Pl/couInFbFDzgbOekEK5uIvlyzKq7bepUAxlPmAQAInkrq', '123', 'student', '2026-12-21 07:39:50'),
+(1, '123', '$2y$10$xxYiKawM5g66cbcsUGiftO7QIpwnkQ2Fdb0LfvCDOpshPVzbOm3qa', '123', 'student', '2026-12-21 07:39:50'),
 (2, 'teacher', '$2y$10$wylfyPMVCn1owApKjcXMCOiVGLCzR8uCTx8bEdewI6yvAR4FeytXW', 'Tín', 'teacher', '2026-12-21 07:40:03'),
-(3, 'admin', '$2y$10$8CPGtxRDeNmiIlf9zBq04uoQZGFAYFBqQh04SPjo0cFUzgI0ASDaG', 'ad', 'admin', '2026-12-21 07:40:10');
+(3, 'admin', '$2y$10$8CPGtxRDeNmiIlf9zBq04uoQZGFAYFBqQh04SPjo0cFUzgI0ASDaG', 'ad', 'admin', '2026-12-21 07:40:10'),
+(4, 'tintin183', '$2y$10$MBtGy1rhvTx7/ly16A5lBOMjJY2kv2.2ExbydhDwFxc7M9VvXN9I.', 'tintin', 'teacher', '2026-12-21 11:30:45'),
+(5, '1111', '$2y$10$CHdrIIo47ZRJjVIjzirZY.dvyRK5dYUHQi8C4KWz4KqIs9OpGaGx2', 'trọng tín', 'student', '2026-12-21 13:51:01'),
+(6, '12', '$2y$10$jaCmAnUPgaq1kta0R/9qXeNzu0HHPVe6iqnYatG9bQVA5ITV0CdZq', '1112', 'student', '2026-12-21 13:53:19');
 
 --
 -- Indexes for dumped tables
@@ -1024,7 +1027,7 @@ ALTER TABLE `topics`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- Constraints for dumped tables
