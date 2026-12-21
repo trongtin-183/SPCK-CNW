@@ -30,13 +30,18 @@ function checkExam($ok, $msg)
 }
 function tx($fn)
 {
-    global $con;
+    global $con, $removeAfterCommit, $removeOnRollback;
+    $removeAfterCommit = $removeOnRollback = [];
+    $committing = false;
     $con->begin_transaction();
     try {
         $v = $fn();
+        $committing = true;
         $con->commit();
+        foreach ($removeAfterCommit as $old) @unlink($old);
         return $v;
     } catch (Throwable $e) {
+        if (!$committing) foreach ($removeOnRollback as $new) @unlink($new);
         $con->rollback();
         throw $e;
     }
@@ -220,14 +225,19 @@ function advance($id, $uid, $finish = '')
         sqlx('UPDATE attempt_sections SET submitted_at=?,ended_at=FROM_UNIXTIME(?) WHERE attempt_id=? AND skill=?', $begin, $begin, $id, $skill);
         $finish = '';
     }
+    submitRecordings($id, $begin);
     sqlx("UPDATE attempts SET status='pending',ended_at=FROM_UNIXTIME(?),submitted_at=FROM_UNIXTIME(?) WHERE id=?", $begin, $begin, $id);
     scoreExam($id);
     return null;
 }
 function examData($id, $skill)
 {
-    $qs = rows('SELECT q.question_id id,q.question_type type,q.content_snapshot prompt,q.options_snapshot opts,q.material_part_no part,a.answer,a.revision,a.saved_at,a.audio_path IS NOT NULL recorded FROM attempt_questions q JOIN attempt_answers a USING(attempt_id,question_id) WHERE q.attempt_id=? AND q.skill=? ORDER BY q.position', $id, $skill);
+    $qs = rows('SELECT q.question_id id,q.question_type type,q.content_snapshot prompt,q.options_snapshot opts,q.material_part_no part,a.answer,a.revision,a.saved_at IS NOT NULL saved,a.audio_path IS NOT NULL recorded FROM attempt_questions q JOIN attempt_answers a USING(attempt_id,question_id) WHERE q.attempt_id=? AND q.skill=? ORDER BY q.position', $id, $skill);
     foreach ($qs as &$q) {
+        if ($skill === 'speaking') {
+            if (draftFile($q['answer'])) $q['saved'] = $q['recorded'] = 1;
+            $q['answer'] = null;
+        }
         $q['opts'] = json_decode($q['opts'], true);
         if (in_array($q['type'], ['multiple_choice', 'multiple_select', 'matching'])) $q['answer'] = json_decode($q['answer'] ?? '[]', true);
     }
@@ -253,14 +263,47 @@ function normalizeAnswer($q, $v)
     return $v ? enc($v) : null;
 }
 // WAV PCM mono 16 kHz, 16 bit. Kiểm tra độ dài thật bằng số mẫu.
+require_once __DIR__.'/audioStorage.php';
+// Kho nháp có cùng đường dẫn khi chạy bằng web hoặc tác vụ CLI chốt ca.
+function draftDir() {
+    $parent = dirname(__DIR__,2);
+    if (in_array(strtolower(basename($parent)), ['www','htdocs','public_html'],true)) $parent=dirname($parent);
+    $dir = (getenv('EXAM_AUDIO_DIR') ?: $parent.'/nhom2-exam-private').'/drafts';
+    if (!is_dir($dir)) @mkdir($dir,0700,true);
+    $dir=realpath($dir);
+    $web=realpath($_SERVER['DOCUMENT_ROOT'] ?: dirname(__DIR__));
+    checkExam($dir && is_writable($dir) && !str_starts_with(strtolower($dir.DIRECTORY_SEPARATOR),strtolower($web.DIRECTORY_SEPARATOR)), 'Kiểm tra quyền ghi kho nháp bên ngoài web.');
+    return $dir;
+}
+function draftFile($token) {
+    if (!preg_match('~^draft_[a-f0-9]{40}[.]wav$~D',(string)$token)) return null;
+    $file=draftDir().DIRECTORY_SEPARATOR.$token;
+    checkExam(is_file($file) && !is_link($file),'Không tìm thấy bản nháp Speaking. Hãy kiểm tra kho nháp.');
+    return $file;
+}
+function submitRecordings($id,$at) {
+    global $removeAfterCommit,$removeOnRollback;
+    foreach (rows("SELECT a.question_id,a.answer FROM attempt_answers a JOIN attempt_questions q USING(attempt_id,question_id)
+        WHERE a.attempt_id=? AND q.skill='speaking' AND a.answer IS NOT NULL FOR UPDATE",$id) as $r) {
+        $src=draftFile($r['answer']);
+        if (!$src) continue;
+        $dst=studentAudioDir().DIRECTORY_SEPARATOR.'thi_'.bin2hex(random_bytes(20)).'.wav';
+        $removeOnRollback[]=$dst;
+        checkExam(@copy($src,$dst) && filesize($src)===filesize($dst) && hash_file('sha256',$src)===hash_file('sha256',$dst),'Không chuyển được bản thu. Hãy kiểm tra audioStudent rồi nộp lại.');
+        $n=sqlx('UPDATE attempt_answers SET answer=NULL,audio_path=?,saved_at=FROM_UNIXTIME(?) WHERE attempt_id=? AND question_id=?',studentRelativePath($dst),$at,$id,$r['question_id']);
+        checkExam($n===1,'Không cập nhật được bản ghi.');
+        $removeAfterCommit[]=$src;
+    }
+}
 function acceptWav($file)
 {
     checkExam(($file['error'] ?? -1) === UPLOAD_ERR_OK && is_uploaded_file($file['tmp_name']), 'Không nhận được tệp. Kiểm tra php.ini.');
     $n = $file['size'] - 44;
     $header = 'RIFF' . pack('V', $n + 36) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . 'data' . pack('V', $n);
     checkExam($n >= 16000 && $n <= 32000 * 900 && $n % 2 === 0 && file_get_contents($file['tmp_name'], false, null, 0, 44) === $header, 'Bản ghi phải là WAV hợp lệ từ 0,5 giây đến 15 phút.');
-    $path = privateDir() . '/' . bin2hex(random_bytes(20)) . '.wav';
+    $path = draftDir() . DIRECTORY_SEPARATOR . 'draft_' . bin2hex(random_bytes(20)) . '.wav';
     checkExam(move_uploaded_file($file['tmp_name'], $path), 'Không lưu được tệp.');
+    $GLOBALS['removeOnRollback'][]=$path;
     return $path;
 }
 function saveExam($id, $skill, $deadline, $file)
@@ -268,16 +311,22 @@ function saveExam($id, $skill, $deadline, $file)
     global $con;
     $changes = json_decode($_POST['changes'] ?? '', true);
     checkExam(is_array($changes) && count($changes) <= 20, 'Dữ liệu chưa hợp lệ.');
+    if ($file !== null) {
+        checkExam($skill === 'speaking' && count($changes) === 1, 'Chỉ nhận một bản ghi cho một Part.');
+    }
+    $audioPath = null;
     $saved = [];
     foreach ($changes as $qid => $item) {
-        $q = one('SELECT q.*,a.revision FROM attempt_questions q JOIN attempt_answers a USING(attempt_id,question_id) WHERE q.attempt_id=? AND q.skill=? AND q.question_id=? FOR UPDATE', $id, $skill, $qid);
+        $q = one('SELECT q.*,a.revision,a.answer AS previous FROM attempt_questions q JOIN attempt_answers a USING(attempt_id,question_id) WHERE q.attempt_id=? AND q.skill=? AND q.question_id=? FOR UPDATE', $id, $skill, $qid);
         checkExam($q && (string)$qid === (string)$q['question_id'], 'Câu hỏi không thuộc phần hiện tại.');
         checkExam(is_array($item) && (int)$q['revision'] === ($item['rev'] ?? -1), 'Bản lưu đã thay đổi. Hãy kiểm tra tab khác rồi tải lại.');
         if ($skill === 'speaking') {
             checkExam(count($changes) === 1 && $file, 'Chưa nhận được bản ghi.');
-            $value = null;
+            $old=draftFile($q['previous']);
+            if ($old) $GLOBALS['removeAfterCommit'][]=$old;
+            $value=basename($file);
         } else $value = normalizeAnswer($q, $item['value'] ?? null);
-        $affected = sqlx('UPDATE attempt_answers SET answer=?,audio_path=?,revision=revision+1,saved_at=NOW() WHERE attempt_id=? AND question_id=? AND revision=? AND UNIX_TIMESTAMP()<?', $value, $file, $id, $qid, $item['rev'], $deadline);
+        $affected = sqlx('UPDATE attempt_answers SET answer=?,audio_path=?,revision=revision+1,saved_at=IF(?=1,NULL,NOW()) WHERE attempt_id=? AND question_id=? AND revision=? AND UNIX_TIMESTAMP()<?', $value, $audioPath, (int)($skill==='speaking'), $id, $qid, $item['rev'], $deadline);
         checkExam($affected === 1, 'Đã hết hạn lưu hoặc phiên bản đã thay đổi.');
         $saved[$qid] = (int)$item['rev'] + 1;
     }

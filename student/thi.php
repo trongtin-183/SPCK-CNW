@@ -22,14 +22,16 @@ try {
         $result = tx(function () use ($uid, $id, $skill, &$file) {
             $current = advance($id, $uid);
             if (($current['skill'] ?? null) !== $skill || !$current) return ['reload' => true];
-            if (isset($_FILES['audio'])) $file = acceptWav($_FILES['audio']);
-            checkExam(!$file || $skill === 'speaking', 'Sai kỹ năng.');
+            if (isset($_FILES['audio'])) {
+                checkExam($skill === 'speaking', 'Sai kỹ năng.');
+                $file = acceptWav($_FILES['audio']);
+            }
             $saved = saveExam($id, $skill, $current['deadline'], $file);
             if (isset($_POST['finish'])) {
                 advance($id, $uid, $skill);
                 return ['reload' => true];
             }
-            return ['saved' => $saved, 'left' => max(0, $current['deadline'] - time()), 'at' => date('H:i:s')];
+            return ['saved' => $saved, 'left' => max(0, $current['deadline'] - time())];
         });
         echo enc($result);
         exit;
@@ -48,7 +50,7 @@ try {
         ];
     }
 } catch (Throwable $e) {
-    if ($file) @unlink($file);
+
     error_log($e->getMessage());
     $msg = $e instanceof DomainException ? $e->getMessage() : 'Chưa xử lý được. Kiểm tra cơ sở dữ liệu và nhật ký máy chủ.';
     http_response_code(409);
@@ -280,13 +282,14 @@ try {
         </section>
     <?php else: ?>
         <nav><?php foreach (MINUTES as $s => $m): ?><span class="<?= $s === $skill ? 'active' : '' ?>"><?= ucfirst($s) ?> · <?= $m ?>′</span><?php endforeach ?></nav>
+        <?php if ($skill === 'speaking') require __DIR__ . '/kiemTraMicro.php'; ?>
         <div id="work"></div>
         <footer><span id="info" role="status">Chỉ dữ liệu đã lưu trước hạn mới được chấm.</span>
             <button id="finish"><?= $skill === 'speaking' ? 'Nộp toàn bài' : 'Hoàn thành và chuyển phần →' ?></button>
         </footer>
         <script type="application/json" id="model">
             <?= json_encode($model, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>
-        </script>
+        </script> 
         <script>
             'use strict';
             const model = JSON.parse(document.querySelector('#model').textContent);
@@ -360,8 +363,10 @@ try {
                     const res = await fetch('thi.php?api=1&id=' + id, {
                         method: 'POST',
                         body: data,
-                        signal: AbortSignal.timeout(audio ? 90000 : 12000)
+                        signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(audio ? 90000 : 12000) : undefined
                     });
+                    if (res.redirected) throw Error('Phiên đăng nhập đã hết hạn.');
+                    if (res.status === 413) throw Error('Tệp quá lớn. Kiểm tra giới hạn tải lên trên máy chủ.');
                     const result = await res.json();
                     if (result.error) throw Error(result.error);
                     if (result.reload) {
@@ -387,12 +392,12 @@ try {
                         try {
                             sessionStorage.removeItem(stash(q));
                         } catch {}
-                        marks.get(qid).textContent = 'Đã lưu lúc ' + result.at;
+                        marks.get(qid).textContent = (skill==='speaking'?'Đã lưu nháp':'Đã lưu');
                     }
-                    notice(pending.size ? 'Đang đồng bộ…' : 'Đã đồng bộ lúc ' + result.at);
+                    if (batch.size) notice(pending.size ? 'Đang đồng bộ…' : (skill==='speaking'?'Đã lưu nháp':'Đã lưu'));
                     return true;
                 } catch (e) {
-                    notice('Chưa lưu. ' + e.message + ' Hãy kiểm tra kết nối.', true);
+                    notice('Chưa lưu. ' + e.message, true);
                     return false;
                 } finally {
                     busy = false;
@@ -423,7 +428,7 @@ try {
             function question(box, q, i) {
                 const row = node(box, 'article');
                 node(row, 'p', (i + 1) + '. ' + q.prompt);
-                const mark = node(row, 'small', q.saved_at ? 'Đã lưu lúc ' + q.saved_at : 'Chưa trả lời');
+                const mark = node(row, 'small', Number(q.saved) ? (skill==='speaking'?'Đã lưu nháp':'Đã lưu') : 'Chưa trả lời');
                 marks.set(q.id, mark);
                 let v = q.answer;
                 try {
@@ -536,48 +541,61 @@ try {
                         return;
                     }
                     if (busy || recording) return;
+                    if (!window.examMic.available()) return;
                     recording = true;
                     finish.disabled = true;
                     btn.disabled = true;
+                    const mark = marks.get(q.id);
+                    const reset = () => {
+                        stream?.getTracks().forEach(t => t.stop());
+                        recording = false;
+                        btn.disabled = false;
+                        finish.disabled = busy;
+                        btn.textContent = preview ? 'Ghi lại' : 'Ghi âm';
+                    };
                     try {
-                        stream = await navigator.mediaDevices.getUserMedia({
-                            audio: true
-                        });
+                        mark.textContent = 'Đang mở micro…';
+                        stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                        if (closing || Date.now() >= deadline) { reset(); return; }
                         recorder = new MediaRecorder(stream);
                         const chunks = [];
-                        recorder.ondataavailable = e => chunks.push(e.data);
+                        let failed = false;
+                        recorder.ondataavailable = e => {if (e.data.size) chunks.push(e.data);};
+                        recorder.onerror = event => {
+                            failed = true;
+                            window.examMic.report(event.error);
+                        };
                         recorder.onstop = async () => {
                             stream.getTracks().forEach(t => t.stop());
                             btn.disabled = true;
                             try {
-                                blob = await wav(new Blob(chunks, {
-                                    type: recorder.mimeType
-                                }));
+                                if (failed || !chunks.length) throw Error();
+                                mark.textContent = 'Đang xử lý âm thanh…';
+                                const next = await wav(new Blob(chunks,{type:recorder.mimeType}));
+                                if (next.size < 16044) {
+                                    mark.textContent = 'Bản thu quá ngắn. Hãy ghi ít nhất 1 giây.';
+                                    return;
+                                }
+                                blob = next;
                                 const url = URL.createObjectURL(blob);
                                 if (preview) preview.src = url;
-                                else preview = audioElement(row, url);
+                                else preview = audioElement(row,url);
                                 recording = false;
                                 await upload();
+                                if (!blob) URL.revokeObjectURL(url);
                             } catch {
-                                marks.get(q.id).textContent = 'Không đọc được tệp. Hãy thu lại.';
-                            } finally {
-                                recording = false;
-                                btn.disabled = false;
-                                finish.disabled = false;
-                                btn.textContent = 'Ghi lại';
-                            }
+                                mark.textContent = 'Không xử lý được âm thanh. Hãy thử ghi lại bằng Chrome hoặc Edge.';
+                            } finally { reset(); }
                         };
                         tracks.forEach(t => t.pause());
                         recorder.start();
+                        window.examMic.ok();
                         btn.disabled = false;
-                        btn.textContent = 'Dừng và lưu';
-                        marks.get(q.id).textContent = 'Đang ghi. Dừng trước hạn để tải lên.';
-                    } catch {
-                        stream?.getTracks().forEach(t => t.stop());
-                        notice('Hãy dùng HTTPS hoặc localhost và cấp quyền micro.', true);
-                        recording = false;
-                        btn.disabled = false;
-                        finish.disabled = false;
+                        btn.textContent = 'Dừng và lưu nháp';
+                        mark.textContent = 'Đang ghi. Dừng trước hạn để tải lên.';
+                    } catch (err) {
+                        reset();
+                        mark.textContent = window.examMic.report(err);
                     }
                 };
             }

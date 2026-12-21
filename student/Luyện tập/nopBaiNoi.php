@@ -31,6 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $hash = hash('sha256', $token);
+    require_once __DIR__.'/../audioStorage.php';
+    try { $folder=studentAudioDir(); }
+    catch (DomainException $e) { speakingError(500,$e->getMessage()); }
+    if (isset($_POST['action']) || isset($_POST['draft_id'])) {
+        speakingError(409,'Trang đã cập nhật. Tải lại trang trước khi nộp.');
+    }
     $file = $_FILES['recording'] ?? [];
     if (($file['error'] ?? -1) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])
         || $file['size'] < 100 || $file['size'] > 32*1024*1024) {
@@ -44,24 +50,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         speakingError(415, 'Hãy ghi âm bằng Chrome, Edge hoặc Firefox (WebM/Ogg Opus).');
     }
-    // Có thể đặt SPEAKING_DIR trỏ tới thư mục riêng ngoài web root.
-    $root = realpath($_SERVER['DOCUMENT_ROOT']);
-    $dir = getenv('SPEAKING_DIR') ?: dirname($root) . '/nhom2-speaking';
-    if (!$root || (!is_dir($dir) && !@mkdir($dir,0700,true) && !is_dir($dir))
-        || !is_writable($dir) || !realpath($dir)
-        || str_starts_with(strtolower(realpath($dir).DIRECTORY_SEPARATOR), strtolower($root.DIRECTORY_SEPARATOR))) {
-        speakingError(500, 'Cần cấp quyền ghi cho thư mục riêng ngoài web root.');
+    $name='luyen_' . bin2hex(random_bytes(20)) . '.' . $ext;
+    $dest=$folder.DIRECTORY_SEPARATOR.$name;
+    if (!move_uploaded_file($file['tmp_name'],$dest)) {
+        speakingError(500,'Không ghi được bản thu vào audioStudent. Hãy thử lại.');
     }
-    $path = realpath($dir) . DIRECTORY_SEPARATOR . bin2hex(random_bytes(20)) . '.' . $ext;
+    $path=studentRelativePath($dest);
+    $inTransaction=false;
+    $committing=false;
     try {
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         require_once __DIR__ . '/../../config.php';
         $conn->set_charset('utf8mb4');
+        $conn->query("SET time_zone = '+07:00'");
         $start = (int)$_SESSION['speaking_start_time'];
         $end = time();
         $type = PRACTICE_TYPE;
         $skill = SPEAKING_SKILL;
         $conn->begin_transaction();
+        $inTransaction=true;
         $stmt = $conn->prepare("
             INSERT INTO attempts
                 (user_id, attempt_type, skill, started_at, ended_at, submitted_at, status)
@@ -92,19 +99,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Không tìm thấy đề Speaking.');
         }
         $stmt = $conn->prepare("
-            INSERT INTO attempt_answers (attempt_id, question_id, audio_path)
-            VALUES (?, ?, ?)
+            INSERT INTO attempt_answers (attempt_id, question_id, audio_path, saved_at)
+            VALUES (?, ?, ?, FROM_UNIXTIME(?))
         ");
-        $stmt->bind_param("iis", $id, $qid, $path);
+        $stmt->bind_param("iisi", $id, $qid, $path, $end);
         $stmt->execute();
-        if (!move_uploaded_file($file['tmp_name'], $path)) {
-            throw new RuntimeException('Không ghi được tệp âm thanh.');
-        }
+        $committing=true;
         $conn->commit();
     } catch (Throwable $error) {
-        if (is_file($path)) @unlink($path);
-        if (isset($conn) && !$conn->connect_errno) {
-            $conn->rollback();
+        // Nếu chưa gửi COMMIT, trình duyệt còn bản nháp để nộp lại.
+        if (!$committing) @unlink($dest);
+        if ($inTransaction) {
+            try { $conn->rollback(); } catch (Throwable $ignored) {}
         }
         error_log('Speaking submission: ' . $error->getMessage());
         speakingError(500, 'Chưa xác nhận được việc lưu bài. Hãy kiểm tra kết nối và nhật ký lỗi PHP.');
@@ -114,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'user' => $uid, 'id' => $id,
         'key' => $hash
     ];
-    unset($_SESSION['speaking_question_id'], $_SESSION['speaking_topic_id'],
+    unset($_SESSION['practice_audio'], $_SESSION['speaking_question_id'], $_SESSION['speaking_topic_id'],
           $_SESSION['speaking_start_time'], $_SESSION['speaking_token'], $_SESSION['speaking_owner']);
     header('Location: nopBaiNoi.php', true, 303);
     exit;

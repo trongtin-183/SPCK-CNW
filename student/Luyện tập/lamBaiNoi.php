@@ -468,7 +468,7 @@ body {
     <div id="elapsed">00:00</div>
     <div class="controls">
         <button type="button" id="record" disabled>● Ghi âm</button>
-        <button type="button" id="stop" disabled>■ Dừng</button>
+        <button type="button" id="stop" disabled>■ Dừng và nghe lại</button>
     </div>
     <audio id="player" controls hidden></audio>
     <a id="download" hidden>Tải bản ghi về máy</a>
@@ -487,6 +487,7 @@ const note = byId('status'), timer = byId('timer'), elapsed = byId('elapsed');
 const key = <?= json_encode(hash('sha256', $_SESSION['speaking_token'])) ?>;
 const deadline = Date.now() + <?= (int)$remainingTime ?> * 1000;
 const range = () => IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]);
+
 let db, recorder, stream, clip, started, url, busy=false, stored=true;
 const mime = window.MediaRecorder && ['audio/webm;codecs=opus','audio/ogg;codecs=opus']
     .find(t => MediaRecorder.isTypeSupported(t));
@@ -569,11 +570,11 @@ rec.onclick=async()=>{
                 tx.onabort=()=>{stored=false;note.textContent='Không lưu được nháp. Đừng tải lại trang.';};
             } catch {stored=false;}
         };
-        recorder.onstop=()=>{
+        recorder.onstop=async()=>{
             stream.getTracks().forEach(t=>t.stop());
             if (parts.length) {
                 preview(new Blob(parts,{type:mime}));
-                note.textContent=stored?'Hãy nghe lại, sau đó nhấn Nộp bài nói.':'Chưa lưu được nháp. Hãy tải bản ghi về máy.';
+                note.textContent='Đã dừng. Bản thu chưa gửi. Nhấn Nộp bài nói để tải lên và gửi giảng viên.';
             } else note.textContent='Không thu được âm thanh mới.';
             busy=false;
             tick();
@@ -603,6 +604,7 @@ form.addEventListener('submit',async e=>{
             location.replace(result.url);
             return;
         }
+
         note.textContent=result.redirected?'Phiên đã hết. Hãy tải bản ghi về máy.':
             new DOMParser().parseFromString(await result.text(),'text/html').body.textContent.slice(0,220);
     } catch {note.textContent='Mất kết nối. Hãy giữ bản ghi và thử nộp lại.';}
