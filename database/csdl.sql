@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 19, 2026 at 10:25 AM
+-- Generation Time: Dec 21, 2026 at 05:56 AM
 -- Server version: 8.0.30
 -- PHP Version: 8.1.10
 
@@ -122,7 +122,9 @@ CREATE TABLE `exams` (
 --
 
 INSERT INTO `exams` (`id`, `created_by`, `title`, `description`, `status`) VALUES
-(5, 14, '321', '321', 'published');
+(5, 14, '321', '321', 'draft'),
+(8, 19, '1234', '333', 'draft'),
+(9, 14, '111111', '1231321321', 'closed');
 
 -- --------------------------------------------------------
 
@@ -164,7 +166,85 @@ INSERT INTO `exam_questions` (`exam_id`, `question_id`, `position`) VALUES
 (5, 58, 29),
 (5, 59, 30),
 (5, 60, 41),
-(5, 61, 43);
+(5, 61, 43),
+(8, 28, 31),
+(8, 29, 32),
+(8, 30, 33),
+(8, 31, 34),
+(8, 32, 35),
+(8, 33, 36),
+(8, 34, 37),
+(8, 35, 38),
+(8, 36, 39),
+(8, 37, 40),
+(8, 39, 44),
+(8, 50, 21),
+(8, 51, 22),
+(8, 52, 23),
+(8, 53, 24),
+(8, 54, 25),
+(8, 55, 26),
+(8, 56, 27),
+(8, 57, 28),
+(8, 58, 29),
+(8, 59, 30),
+(8, 61, 43),
+(8, 62, 1),
+(8, 63, 2),
+(8, 64, 3),
+(8, 65, 4),
+(8, 66, 5),
+(8, 67, 6),
+(8, 68, 7),
+(8, 69, 8),
+(8, 70, 9),
+(8, 71, 10),
+(8, 72, 42),
+(8, 76, 41),
+(9, 28, 21),
+(9, 29, 22),
+(9, 30, 23),
+(9, 31, 24),
+(9, 32, 25),
+(9, 33, 26),
+(9, 34, 27),
+(9, 35, 28),
+(9, 36, 29),
+(9, 37, 30),
+(9, 39, 43),
+(9, 50, 31),
+(9, 51, 32),
+(9, 52, 33),
+(9, 53, 34),
+(9, 54, 35),
+(9, 55, 36),
+(9, 56, 37),
+(9, 57, 38),
+(9, 58, 39),
+(9, 59, 40),
+(9, 61, 44),
+(9, 62, 11),
+(9, 63, 12),
+(9, 64, 13),
+(9, 65, 14),
+(9, 66, 15),
+(9, 67, 16),
+(9, 68, 17),
+(9, 69, 18),
+(9, 70, 19),
+(9, 71, 20),
+(9, 73, 42),
+(9, 74, 41),
+(9, 77, 1),
+(9, 78, 2),
+(9, 79, 3),
+(9, 80, 4),
+(9, 81, 5),
+(9, 82, 6),
+(9, 83, 7),
+(9, 84, 8),
+(9, 85, 9),
+(9, 86, 10);
 
 -- --------------------------------------------------------
 
@@ -268,7 +348,8 @@ CREATE TABLE `materials` (
 INSERT INTO `materials` (`id`, `skill`, `title`, `topic_id`, `content`, `audio_path`) VALUES
 (17, 'reading', '1', 1, '1', NULL),
 (19, 'reading', '32', 9, '1321', NULL),
-(20, 'listening', '321', 5, NULL, 'audio/IELTS Listening Test 97.mp3');
+(20, 'listening', '321', 5, NULL, 'audio/IELTS Listening Test 97.mp3'),
+(21, 'listening', '3213', 10, NULL, 'audio/IELTS Listening Test 104.mp3');
 
 -- --------------------------------------------------------
 
@@ -330,8 +411,18 @@ INSERT INTO `questions` (`id`, `material_id`, `topic_id`, `skill`, `position`, `
 (72, NULL, 3, 'writing', NULL, 'writing_prompt', '221', NULL, NULL),
 (73, NULL, 10, 'writing', NULL, 'writing_prompt', '2222', NULL, NULL),
 (74, NULL, 3, 'writing', NULL, 'writing_prompt', '222', NULL, NULL),
-(75, NULL, 3, 'speaking', NULL, 'speaking_prompt', '221', NULL, NULL),
-(76, NULL, 4, 'writing', NULL, 'writing_prompt', 'ww', NULL, NULL);
+(75, NULL, 7, 'speaking', NULL, 'speaking_prompt', '221', NULL, NULL),
+(76, NULL, 3, 'writing', NULL, 'writing_prompt', 'ww333', NULL, '34432'),
+(77, 21, NULL, 'listening', 1, 'fill_blank', '543', '1', '5'),
+(78, 21, NULL, 'listening', 2, 'multiple_choice', '4', NULL, '6'),
+(79, 21, NULL, 'listening', 3, 'multiple_choice', '65', NULL, '98'),
+(80, 21, NULL, 'listening', 4, 'multiple_choice', '4', NULL, '8'),
+(81, 21, NULL, 'listening', 5, 'multiple_choice', '7', NULL, '67'),
+(82, 21, NULL, 'listening', 6, 'multiple_choice', '8', NULL, '4'),
+(83, 21, NULL, 'listening', 7, 'multiple_choice', '5', NULL, '5'),
+(84, 21, NULL, 'listening', 8, 'multiple_choice', '4', NULL, '7'),
+(85, 21, NULL, 'listening', 9, 'multiple_choice', '4', NULL, '6'),
+(86, 21, NULL, 'listening', 10, 'multiple_choice', '3', NULL, '8');
 
 -- --------------------------------------------------------
 
@@ -398,7 +489,38 @@ INSERT INTO `question_options` (`id`, `question_id`, `option_label`, `option_con
 (113, 71, 'A', '3', 0),
 (114, 71, 'B', '321', 1),
 (115, 71, 'C', '32', 1),
-(116, 71, 'D', '123231', 0);
+(116, 71, 'D', '123231', 0),
+(117, 78, 'A', '45', 0),
+(118, 78, 'B', '46', 0),
+(119, 78, 'C', '6', 1),
+(120, 78, 'D', '6', 0),
+(121, 79, 'A', '65', 0),
+(122, 79, 'B', '5', 0),
+(123, 79, 'C', '7', 1),
+(124, 79, 'D', '7', 0),
+(125, 80, 'B', '56', 0),
+(126, 80, 'C', '7', 0),
+(127, 80, 'D', '8', 1),
+(128, 81, 'A', '654', 0),
+(129, 81, 'B', '4', 0),
+(130, 81, 'C', '4', 1),
+(131, 82, 'A', '8', 0),
+(132, 82, 'B', '7', 0),
+(133, 82, 'C', '6', 0),
+(134, 82, 'D', '5', 1),
+(135, 83, 'A', '9', 0),
+(136, 83, 'B', '9', 1),
+(137, 83, 'C', '9', 0),
+(138, 83, 'D', '6', 0),
+(139, 84, 'A', '5', 1),
+(140, 84, 'B', '6', 0),
+(141, 84, 'C', '7', 0),
+(142, 85, 'A', '5', 0),
+(143, 85, 'B', '7', 1),
+(144, 85, 'C', '8', 0),
+(145, 85, 'D', '8', 0),
+(146, 86, 'B', '67', 1),
+(147, 86, 'D', '7', 0);
 
 -- --------------------------------------------------------
 
@@ -452,7 +574,10 @@ INSERT INTO `users` (`id`, `username`, `password`, `ho_ten`, `role`, `created_at
 (11, '123', '$2y$10$rG7LdGSQlkliTIXpPCAIieHBnQEM4cUaSG0iRMJ3DF6vbkrgY0nQq', 'ok', 'student', '2026-12-01 06:01:56'),
 (12, '1', '$2y$10$gAD6ilpgebnLfHXjeE3Xz.qI595/I28v4R13/AKIM2QY37nSyER2i', '1', 'student', '2026-12-01 08:41:41'),
 (14, 'teacher', '$2y$10$5tJgZIhxjLcFCHqyj3s7ZesCz4PNBpL9zfvcJn8xDBQTQfHop3euW', 'Tín', 'teacher', '2026-12-01 08:46:18'),
-(15, '111', '$2y$10$VEzOKlgW5cNT/jX0BpJ5U..hOTHhCuMgU0GubgiUBLYtsxZQKIHRm', 'ok', 'student', '2026-12-01 09:16:20');
+(15, '111', '$2y$10$VEzOKlgW5cNT/jX0BpJ5U..hOTHhCuMgU0GubgiUBLYtsxZQKIHRm', 'ok', 'student', '2026-12-01 09:16:20'),
+(16, 'admin', '$2y$10$DG1SNsrKbFGs7vVZ4JWbXO9CsHxSCvzMIEsNRtF3Aj9Sl5sZtDxc.', 'admin', 'admin', '2026-12-20 05:35:50'),
+(18, '113', '$2y$10$7wh6MY2DGjRYeoWkoZsywOac/ExwKYZ1zbXxLxMFbDm/QmyqajcTe', 'tintin', 'student', '2026-12-20 06:30:02'),
+(19, 'teach', '$2y$10$RZKyu3ZQVbnD9syxgnN5P.fUUnnPdStVzaKw5y7U3J8SYJW3x4LRi', 'teach', 'teacher', '2026-12-20 06:53:36');
 
 --
 -- Indexes for dumped tables
@@ -505,8 +630,8 @@ ALTER TABLE `exams`
 --
 ALTER TABLE `exam_questions`
   ADD PRIMARY KEY (`exam_id`,`question_id`),
-  ADD UNIQUE KEY `question_id` (`question_id`,`position`),
-  ADD KEY `exam_id` (`exam_id`,`question_id`);
+  ADD KEY `exam_id` (`exam_id`,`question_id`),
+  ADD KEY `idx_question_id` (`question_id`);
 
 --
 -- Indexes for table `exam_sessions`
@@ -585,7 +710,7 @@ ALTER TABLE `attempts`
 -- AUTO_INCREMENT for table `exams`
 --
 ALTER TABLE `exams`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT for table `exam_sessions`
@@ -603,19 +728,19 @@ ALTER TABLE `grades`
 -- AUTO_INCREMENT for table `materials`
 --
 ALTER TABLE `materials`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
 
 --
 -- AUTO_INCREMENT for table `questions`
 --
 ALTER TABLE `questions`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=77;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=87;
 
 --
 -- AUTO_INCREMENT for table `question_options`
 --
 ALTER TABLE `question_options`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=117;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=148;
 
 --
 -- AUTO_INCREMENT for table `topics`
@@ -627,7 +752,7 @@ ALTER TABLE `topics`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
+  MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
 
 --
 -- Constraints for dumped tables
