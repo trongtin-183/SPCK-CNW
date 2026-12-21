@@ -1,27 +1,18 @@
 <?php
 session_start();
-
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ../login.php');
+require_once __DIR__ . '/../database.php';
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    header('Location: ../index.php');
     exit;
 }
 
-if (($_SESSION['role'] ?? '') !== 'admin') {
-    http_response_code(403);
-    exit('Bạn không có quyền truy cập trang này.');
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+function h($value){
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function h($value): string
-{
-    return htmlspecialchars(
-        (string) $value,
-        ENT_QUOTES | ENT_SUBSTITUTE,
-        'UTF-8'
-    );
-}
-
-function fieldText($value): string
-{
+function fieldText($value): string {
     return is_string($value) ? trim($value) : '';
 }
 
@@ -34,76 +25,33 @@ $hoTen = fieldText($_POST['ho_ten'] ?? '');
 $username = fieldText($_POST['username'] ?? '');
 $selectedRole = fieldText($_POST['role'] ?? 'student');
 
-$password = is_string($_POST['password'] ?? null)
-    ? $_POST['password']
-    : '';
+$password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
-$confirmPassword = is_string($_POST['confirm_password'] ?? null)
-    ? $_POST['confirm_password']
-    : '';
+$confirmPassword = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
 $errors = [];
-$databaseReady = false;
 
-$_SESSION['admin_create_token'] ??= bin2hex(random_bytes(32));
-
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-    require_once __DIR__ . '/../database.php';
 
-    // Kiểm tra lại quyền admin trong database.
-    $adminId = (int) $_SESSION['user_id'];
-
-    $stmt = $con->prepare(
-        "SELECT id FROM users WHERE id = ? AND role = 'admin'"
-    );
-    $stmt->bind_param('i', $adminId);
-    $stmt->execute();
-
-    if (!$stmt->get_result()->fetch_assoc()) {
-        http_response_code(403);
-        exit('Tài khoản hiện tại không có quyền quản trị.');
-    }
-
-    $databaseReady = true;
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $token = $_POST['token'] ?? '';
-
-        if (
-            !is_string($token)
-            || !hash_equals($_SESSION['admin_create_token'], $token)
-        ) {
-            $errors['form'] = 'Phiên gửi biểu mẫu không hợp lệ. Hãy tải lại trang.';
-        }
+    if (isset($_POST['submit'])) {
 
         if ($hoTen === '') {
             $errors['ho_ten'] = 'Vui lòng nhập họ và tên.';
-        } elseif (mb_strlen($hoTen, 'UTF-8') > 100) {
+        } elseif (strlen($hoTen) > 100) {
             $errors['ho_ten'] = 'Họ và tên tối đa 100 ký tự.';
         }
 
         if ($username === '') {
             $errors['username'] = 'Vui lòng nhập tên đăng nhập.';
-        } elseif (mb_strlen($username, 'UTF-8') > 255) {
+        } elseif (strlen($username) > 255) {
             $errors['username'] = 'Tên đăng nhập tối đa 255 ký tự.';
-        }
-
-        // Chỉ cho phép tạo thí sinh và giảng viên.
-        if (!isset($roles[$selectedRole])) {
-            $errors['role'] = 'Vui lòng chọn vai trò hợp lệ.';
         }
 
         if ($password === '') {
             $errors['password'] = 'Vui lòng nhập mật khẩu.';
-        } elseif (
-            mb_strlen($password, 'UTF-8') < 8
-            || strlen($password) > 72
-            || str_contains($password, "\0")
-        ) {
-            $errors['password'] =
-                'Mật khẩu cần ít nhất 8 ký tự, tối đa 72 byte và không chứa ký tự null.';
+        } elseif (strlen($password) < 8) {
+            $errors['password'] = 'Mật khẩu cần ít nhất 8 ký tự.';
         }
 
         if ($confirmPassword === '') {
@@ -129,13 +77,12 @@ try {
             );
 
             $stmt->execute();
-            $newUserId = $con->insert_id;
 
             $_SESSION['admin_user_success'] =
                 'Đã tạo tài khoản ' . $username . '.';
 
             header(
-                'Location: users.php?user_id=' . $newUserId . '#profile',
+                'Location: users.php',
                 true,
                 303
             );
@@ -282,8 +229,6 @@ input:focus,select:focus { outline:2px solid #dce4ff; border-color:#526df5; }
                 </div>
 
                 <form class="account-form" action="user_create.php" method="post">
-                    <input type="hidden" name="token"
-                           value="<?= h($_SESSION['admin_create_token']) ?>">
 
                     <div class="form-grid">
                         <div class="field full">
@@ -361,8 +306,7 @@ input:focus,select:focus { outline:2px solid #dce4ff; border-color:#526df5; }
 
                     <div class="form-actions">
                         <a class="button secondary" href="users.php">Hủy</a>
-                        <button class="button" type="submit"
-                            <?= !$databaseReady ? 'disabled' : '' ?>>
+                        <button class="button" type="submit" name="submit" value="1">
                             Tạo tài khoản
                         </button>
                     </div>

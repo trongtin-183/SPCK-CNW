@@ -22,8 +22,8 @@ if ($result) {
     }
 }
 
-function h($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+function h($value){
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 //Hiển thị
 $skills = [
