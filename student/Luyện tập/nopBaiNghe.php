@@ -166,6 +166,25 @@ $score = $total > 0
     ? round(($correct / $total) * 10, 2)
     : 0;
 
+
+require_once __DIR__ . '/saveObjectivePractice.php';
+
+try {
+    saveObjectivePractice(
+        $conn,
+        (int) $_SESSION['user_id'],
+        'listening',
+        (int) $_SESSION['listening_start_time'],
+        min($now, $deadline),
+        $correct,
+        $total
+    );
+} catch (Throwable $error) {
+    error_log($error->getMessage());
+    http_response_code(500);
+    exit('Chưa lưu được kết quả luyện tập. Hãy quay lại và nộp lại.');
+}
+
 unset(
     $_SESSION['listening_draft'], $_SESSION['listening_owner'],
     $_SESSION['listening_material_id'],

@@ -1,19 +1,16 @@
 <?php
 session_start();
+require_once __DIR__ . '/../database.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/../database.php';
 
-$con->query("SET time_zone='+07:00'");
-date_default_timezone_set('Asia/Ho_Chi_Minh');
 $teacherId = (int) $_SESSION['user_id'];
 
-function h($value): string
-{
+function h($value){
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
@@ -42,7 +39,6 @@ $targets = [];
 $errors = [];
 $loadError = '';
 $feedback = '';
-$_SESSION['grade_token'] ??= bin2hex(random_bytes(32));
 
 if (!$attemptId || !is_string($skill) || !isset($skills[$skill])) {
     http_response_code(400);
@@ -98,13 +94,13 @@ if (!$attemptId || !is_string($skill) || !isset($skills[$skill])) {
     }
 }
 
+// Nếu là bài nộp chính thức (có session_id), quay lại danh sách bài nộp chính thức. Nếu là bài luyện tập, quay lại danh sách bài luyện tập.
 $official = isset($attempt['session_id']);
-$back = 'submissions.php?type=' . (($official || isset($attempt['exam_id'])) ? 'official' : 'practice');
+$back = 'submissions.php?type=' . ($official ? 'official' : 'practice');
+
 $isGraded = $grade && $grade['band'] !== null;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attempt && !$loadError) {
-    if (!is_string($_POST['token'] ?? null) || !hash_equals($_SESSION['grade_token'], $_POST['token'])) {
-        $errors[] = 'Phiên gửi biểu mẫu không hợp lệ. Hãy tải lại trang.';
-    }
     if ($isGraded) {
         $errors[] = 'Bài này đã được chấm. Hãy quay lại danh sách để xem kết quả mới nhất.';
     }
@@ -130,22 +126,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attempt && !$loadError) {
         }
     }
     if (!$errors) {
-        // Mỗi tiêu chí và mỗi task có trọng số bằng nhau trong bản mô phỏng.
-        $band = round(($total / (count($targets) * 4)) * 2) / 2;
+        // Tính trung bình các điểm tiêu chí, mỗi task có 4 tiêu chí, làm tròn 0.5 gần nhất.
+        $average = $total / (count($targets) * 4);
+        // Nếu là Writing và có 2 task, tính trung bình có trọng số: Task 1 = 1, Task 2 = 2.
+        if ($skill === 'writing' && count($targets) === 2) {
+            $task1Score = array_sum($scores[1]) / 4;
+            $task2Score = array_sum($scores[2]) / 4;
+
+            $average = ($task1Score + 2 * $task2Score) / 3;
+        }
+
+        // Áp dụng quy tắc làm tròn 0.5 của dự án.
+        $band = round($average * 2) / 2;
         $graderId = (int) $_SESSION['user_id'];
         $transactionStarted = false;
         try {
             $con->begin_transaction();
             $transactionStarted = true;
             // Khóa cùng lượt làm để hai giảng viên không ghi đè kết quả của nhau.
-            $stmt = $con->prepare('SELECT a.id FROM attempts a LEFT JOIN exams e ON e.id=a.exam_id WHERE a.id = ? AND a.submitted_at IS NOT NULL AND ((a.session_id IS NULL AND a.exam_id IS NULL) OR e.created_by=?) FOR UPDATE');
-            $stmt->bind_param('ii', $attemptId, $teacherId);
+            $stmt = $con->prepare('SELECT id FROM attempts WHERE id = ? FOR UPDATE');
+            $stmt->bind_param('i', $attemptId);
             $stmt->execute();
-            if (!$stmt->get_result()->fetch_assoc()) {
-                $con->rollback();
-                http_response_code(403);
-                exit('Không còn quyền chấm lượt này.');
-            }
+            $stmt->get_result()->fetch_assoc();
             $stmt = $con->prepare('SELECT id, band FROM grades WHERE attempt_id = ? AND skill = ? FOR UPDATE');
             $stmt->bind_param('is', $attemptId, $skill);
             $stmt->execute();
@@ -176,15 +178,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attempt && !$loadError) {
                         $stmt->execute();
                     }
                 }
-                if ($official) {
-                    // Chỉ chốt lượt thi sau khi cả hai kỹ năng đã có band.
-                    $stmt = $con->prepare("UPDATE attempts SET status='graded',submitted_at=submitted_at
-                        WHERE id=? AND session_id IS NOT NULL AND status='pending'
-                        AND (SELECT COUNT(DISTINCT skill) FROM grades WHERE attempt_id=?
-                            AND skill IN ('writing','speaking') AND band IS NOT NULL)=2");
-                    $stmt->bind_param('ii', $attemptId, $attemptId);
-                    $stmt->execute();
-                }
+                $stmt = $con->prepare(
+                    "UPDATE attempts AS a
+                    SET status = 'graded', submitted_at = submitted_at
+                    WHERE a.id = ?
+                    AND a.submitted_at IS NOT NULL
+                    AND a.status IN ('submitted', 'pending', 'grading')
+                    AND (
+                        SELECT COUNT(DISTINCT g.skill)
+                        FROM grades AS g
+                        WHERE g.attempt_id = a.id
+                            AND g.band IS NOT NULL
+                            AND g.skill IN ('listening', 'reading', 'writing', 'speaking')
+                    ) = IF(a.exam_id IS NULL AND a.session_id IS NULL, 1, 4)"
+                );
+                $stmt->bind_param('i', $attemptId);
+                $stmt->execute();
                 $con->commit();
                 header('Location: grade.php?attempt_id=' . $attemptId . '&skill=' . $skill . '&saved=1', true, 303);
                 exit;
@@ -335,9 +344,6 @@ audio { width:100%; margin:10px 0; }
                 <div><span>Lượt làm bài</span><strong>#<?= (int) $attemptId ?></strong></div>
                 <div><span>Thời gian nộp</span><strong><?= h(date('H:i d/m/Y', strtotime($attempt['submitted_at']))) ?></strong></div>
             </section>
-            <?php if ($official): ?>
-            <p><a class="back-link" href="grade.php?attempt_id=<?= (int)$attemptId ?>&amp;skill=<?= $skill==='writing'?'speaking':'writing' ?>">Mở phần <?= $skill==='writing'?'Speaking':'Writing' ?> của lượt này →</a></p>
-            <?php endif; ?>
             <div class="grading-layout">
                 <div>
                     <?php if (!$questions): ?><p class="panel paper muted">Lượt làm bài chưa có dữ liệu đề để chấm.</p><?php endif; ?>
@@ -363,14 +369,34 @@ audio { width:100%; margin:10px 0; }
                 </div>
                 <form class="panel score-panel" method="post">
                     <h2>Điểm theo tiêu chí</h2>
-                    <input type="hidden" name="token" value="<?= h($_SESSION['grade_token']) ?>">
-                    <p class="note"><?= $skill === 'writing' ? 'Chấm riêng từng task. Band kỹ năng là trung bình các điểm tiêu chí của các task, làm tròn 0.5 gần nhất.' : 'Chấm chung cả phần Speaking theo bốn tiêu chí, lấy trung bình và làm tròn 0.5 gần nhất.' ?></p>
+                    <p class="note">
+                        <?php if ($skill === 'writing' && count($targets) === 2): ?>
+                            Chấm riêng từng task. Task 2 có trọng số gấp đôi Task 1. Band Writing được làm tròn đến 0.5.
+                        <?php elseif ($skill === 'writing'): ?>
+                            Lấy trung bình bốn tiêu chí của bài luyện và làm tròn đến 0.5.
+                        <?php else: ?>
+                            Chấm chung phần Speaking theo bốn tiêu chí. Lấy trung bình và làm tròn đến 0.5.
+                        <?php endif; ?>
+                    </p>
                     <?php foreach ($targets as $targetNo => $targetLabel): ?>
                         <fieldset <?= $isGraded ? 'disabled' : '' ?>>
                             <legend><?= h($targetLabel) ?></legend>
                             <?php foreach ($criteria[$skill] as $code => $label): ?>
                                 <label class="score-row"><?= h($label) ?>
-                                    <select class="criterion-score" name="scores[<?= $targetNo ?>][<?= h($code) ?>]" required>
+                                    <?php
+                                    $weight = 1;
+                                    if (
+                                        $skill === 'writing'
+                                        && count($targets) === 2
+                                        && (int) $targetNo === 2
+                                    ) {
+                                        $weight = 2;
+                                    }
+                                    ?>
+                                    <select class="criterion-score"
+                                            name="scores[<?= $targetNo ?>][<?= h($code) ?>]"
+                                            data-weight="<?= $weight ?>"
+                                            required>
                                         <option value="">Chọn</option>
                                         <?php for ($half = 0; $half <= 18; $half++): ?>
                                             <?php $value = number_format($half / 2, 1, '.', ''); $selected = $scores[$targetNo][$code] ?? ''; ?>
@@ -403,11 +429,20 @@ audio { width:100%; margin:10px 0; }
 <script>
 const scoreInputs = [...document.querySelectorAll('.criterion-score')];
 function updateBand() {
-    const complete = scoreInputs.length > 0 && scoreInputs.every(input => input.value !== '');
+    const complete = scoreInputs.length > 0
+        && scoreInputs.every(input => input.value !== '');
     let band = '—';
     if (complete) {
-        const total = scoreInputs.reduce((sum, input) => sum + Number(input.value), 0);
-        band = (Math.round(total / scoreInputs.length * 2) / 2).toFixed(1);
+        let weightedTotal = 0;
+        let totalWeight = 0;
+        scoreInputs.forEach(input => {
+            const score = Number(input.value);
+            const weight = Number(input.dataset.weight || 1);
+            weightedTotal += score * weight;
+            totalWeight += weight;
+        });
+        const average = weightedTotal / totalWeight;
+        band = (Math.round(average * 2) / 2).toFixed(1);
     }
     document.getElementById('bandPreview').textContent = band;
 }

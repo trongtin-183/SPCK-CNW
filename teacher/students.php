@@ -41,8 +41,15 @@ if ($studentId) {
 
     if ($student) {
         $stmt = $con->prepare(
-            "SELECT a.id, a.exam_id, a.started_at, a.submitted_at,
-                    a.status, e.title AS exam_title,
+            "SELECT a.id, a.exam_id, a.session_id, a.started_at, a.submitted_at,
+                    a.status, e.title AS exam_title, es.title AS session_title,
+                    (SELECT s.skill
+                    FROM attempt_sections AS s
+                    WHERE s.attempt_id = a.id
+                      AND a.exam_id IS NULL
+                      AND a.session_id IS NULL
+                    ORDER BY s.skill
+                    LIMIT 1) AS practice_skill,
                     CASE
                         WHEN a.exam_id IS NULL
                             AND a.session_id IS NULL
@@ -55,6 +62,7 @@ if ($studentId) {
                     END AS score
             FROM attempts AS a
             LEFT JOIN exams AS e ON e.id = a.exam_id
+            LEFT JOIN exam_sessions AS es ON es.id = a.session_id
             LEFT JOIN (
                 SELECT attempt_id,
                         COUNT(DISTINCT skill) AS graded_skills,
@@ -92,9 +100,11 @@ if ($studentId) {
 }
 
 $fullName = $_SESSION['ho_ten'] ?? 'Giảng viên';
-$submittedCount = count(array_filter($attempts, function ($item) {
-    return $item['submitted_at'] !== null;
+$practiceCount = count(array_filter($attempts, function ($item) {
+    return $item['exam_id'] === null && $item['session_id'] === null;
 }));
+
+$officialCount = count($attempts) - $practiceCount;
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -236,8 +246,8 @@ a { text-decoration: none; }
           <div class="profile-item"><small>Họ và tên</small><strong><?= h($student['ho_ten']) ?></strong></div>
           <div class="profile-item"><small>Tên đăng nhập</small><strong><?= h($student['username']) ?></strong></div>
           <div class="profile-item"><small>Ngày tạo tài khoản</small><strong><?= h($student['created_at']) ?></strong></div>
-          <div class="profile-item"><small>Tổng lượt làm</small><strong><?= count($attempts) ?></strong></div>
-          <div class="profile-item"><small>Lượt đã nộp</small><strong><?= $submittedCount ?></strong></div>
+          <div class="profile-item"><small>Số kỳ thi đã dự</small><strong><?= $officialCount ?></strong></div>
+          <div class="profile-item"><small>Tổng lượt làm luyện tập</small><strong><?= $practiceCount ?></strong></div>
         </section>
 
         <section class="panel">
@@ -251,16 +261,34 @@ a { text-decoration: none; }
               <?php if ($attempts): ?>
                 <?php foreach ($attempts as $attempt): ?>
                   <?php
-                    $isPractice = $attempt['exam_id'] === null;
-                    $statusClass = in_array($attempt['status'], ['submitted', 'grading', 'graded', 'in_progress'], true)
-                        ? $attempt['status'] : '';
+                    $isPractice = $attempt['exam_id'] === null && $attempt['session_id'] === null;
+                    $displayStatus = $attempt['status'];
+                    if (
+                        $isPractice
+                        && $attempt['submitted_at'] !== null
+                        && $attempt['score'] !== null
+                        && in_array($displayStatus, ['pending', 'submitted', 'grading'], true)
+                    ) {
+                        $displayStatus = 'graded';
+                    }
+
+                    $statusClass = in_array(
+                        $displayStatus,
+                        ['submitted', 'grading', 'graded', 'in_progress'],
+                        true
+                    ) ? $displayStatus : '';
                   ?>
                   <tr>
                     <td><?= $isPractice ? 'Luyện tập' : 'Thi chính thức' ?></td>
-                    <td class="student-name"><?= h($attempt['exam_title'] ?? 'Bài luyện tập') ?></td>
+                    <td class="student-name"><?php if ($isPractice): ?>
+                      <?= h(ucfirst($attempt['practice_skill'] ?? 'Bài luyện tập')) ?>
+                      <?php else: ?>
+                        <?= h(($attempt['session_title'] ?? 'Ca thi') . ' - ' . ($attempt['exam_title'] ?? 'Đề thi')) ?>
+                      <?php endif; ?>
+                    </td>
                     <td><?= h($attempt['started_at']) ?></td>
                     <td><?= h($attempt['submitted_at'] ?? '—') ?></td>
-                    <td><span class="badge <?= h($statusClass) ?>"><?= h(statusLabel($attempt['status'])) ?></span></td>
+                    <td><span class="badge <?= h($statusClass) ?>"><?= h(statusLabel($displayStatus)) ?></span></td>
                     <td><?= $attempt['score'] !== null ? h(number_format((float) $attempt['score'], 1)) : 'Chưa có' ?></td>
                   </tr>
                 <?php endforeach; ?>

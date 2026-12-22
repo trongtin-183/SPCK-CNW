@@ -61,7 +61,7 @@ try {
 // Nếu là kỹ năng nghe, lấy danh sách tệp âm thanh từ thư mục audio
 if ($skill === 'listening') {
     $audioFolder = __DIR__ . '/../audio';
-    $extensions = ['mp3', 'wav', 'ogg', 'm4a'];
+    $extensions = ['mp3'];
     foreach (glob($audioFolder . '/*') ?: [] as $file) {
         $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         if (is_file($file) && in_array($extension, $extensions)) {

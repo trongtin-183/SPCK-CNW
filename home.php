@@ -1259,7 +1259,7 @@ if (isset($_SESSION['flash_message'])) {
                     <p class="nav-label">Thi chính thức</p>
                     <a href="./student/kiThi.php"><span>▣</span>Kỳ thi của tôi</a>
                     <a href="./student/ketQua.php"><span>▦</span>Kết quả & nhận xét</a>
-                    <a href="lichSu.php"><span>◷</span>Lịch sử bài thi</a>
+                    <a href="student/lichSu.php"><span>◷</span>Lịch sử bài thi</a>
                 </nav>
 
                 <div class="sidebar-bottom">
