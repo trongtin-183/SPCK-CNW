@@ -32,7 +32,7 @@ if (is_file(__DIR__.'/bandIELTS.php')) {
         18 => 8.0, 19 => 8.5, 20 => 9.0
     ]);
 
-    function bandMoPhong20($correct, $total): ?float
+    function bandMoPhong20(mixed $correct,mixed $total): ?float
     {
         if ((string)$total !== '20' || !is_numeric($correct)) return null;
         $n = filter_var($correct, FILTER_VALIDATE_INT);
@@ -59,7 +59,7 @@ const CRITERIA = [
     'lexical_resource'=>'Vốn từ vựng', 'grammatical_range_accuracy'=>'Phạm vi và độ chính xác ngữ pháp',
     'fluency_coherence'=>'Độ trôi chảy và mạch lạc', 'pronunciation'=>'Phát âm'
 ];
-function h($s): string {
+function h(mixed $s): string {
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 function dbRows(string $sql, array $args=[]): array {
@@ -68,11 +68,11 @@ function dbRows(string $sql, array $args=[]): array {
     $stmt->execute($args);
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
-function fmtTime($date, $format='H:i:s · d/m/Y'): string {
+function fmtTime(mixed $date, string $format='H:i:s · d/m/Y'): string {
     $ts = strtotime((string)$date);
     return $ts ? date($format,$ts) : '—';
 }
-function duration($start,$end): string {
+function duration(mixed $start, mixed $end): string {
     $from = strtotime((string)$start);
     $to = strtotime((string)$end);
     if (!$from || !$to || $from>$to) return '—';
@@ -83,10 +83,10 @@ function duration($start,$end): string {
     if ($s%60 || !$s) $parts[]=($s%60).' giây';
     return implode(' ',$parts);
 }
-function bandText($band): string {
+function bandText(mixed $band): string {
     return number_format((float)$band,1,'.','');
 }
-function numericBand($band): bool {
+function numericBand(mixed $band): bool {
     return is_numeric($band) && $band>=0 && $band<=9;
 }
 function linkTo(array $new=[]): string {
@@ -94,7 +94,7 @@ function linkTo(array $new=[]): string {
     $q = http_build_query(array_filter(array_replace($filter,$new),fn($v)=>$v!=='' && $v!==null));
     return h('ketQua.php'.($q!==''?'?'.$q:''));
 }
-function objective($k): bool {
+function objective(mixed $k): bool {
     return $k==='listening' || $k==='reading';
 }
 // Điểm thang 10 của lượt luyện tập không được dùng làm band của bài thi.
@@ -175,9 +175,14 @@ $page = max(1, (int)filter_var($_GET['page']??1,FILTER_VALIDATE_INT));
 $filter = ['type'=>$type,'skill'=>$skill,'status'=>$state,'page'=>$page===1?null:$page];
 $error = '';
 $list = $tasks = $criteria = [];
-$detail=null;
-$hasAudio=false;
-$passage='';
+$detail = null;
+$hasAudio = false;
+$passage = '';
+$counts=[''=>0,'done'=>0,'waiting'=>0];
+$visible=[];
+$offset=0;
+$total=0;
+$revision='';
 try {
     if ($uid<1) throw new OutOfBoundsException();
     if ($id===false || (isset($_GET['attempt_id'],$_GET['id']) && $_GET['attempt_id']!==$_GET['id'])) {
@@ -310,10 +315,10 @@ function icon(string $key): string {
     ];
     return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'.($paths[$key] ?? $paths['time']).'"/></svg>';
 }
-function badge($state): string {
+function badge(mixed $state): string {
     return '<span class="pill '.$state.'">'.icon($state==='done'?'done':'time').STATES[$state].'</span>';
 }
-function tile($k): string {
+function tile(mixed $k): string {
     return '<span class="tile '.$k.'">'.icon($k).'</span>';
 }
 function resultText(array $r): string {

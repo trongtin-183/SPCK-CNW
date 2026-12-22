@@ -21,7 +21,7 @@ if (!isset($_SESSION['listening_material_id'], $_SESSION['listening_token'], $_S
 
 $material_id = (int)$_SESSION['listening_material_id'];
 
-function e($value): string
+function e(mixed $value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }

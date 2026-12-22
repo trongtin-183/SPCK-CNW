@@ -4,6 +4,22 @@ function h($s)
 {
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+// Đổi đáp án đã lưu (ID lựa chọn / JSON) thành chữ để thí sinh đọc được.
+function answerText(string $type, ?string $value, array $opts): string
+{
+    if ($value === null || trim($value) === '') return 'Chưa trả lời';
+    if ($type === 'fill_blank') return $value;
+    $items = json_decode($value, true);
+    if (!is_array($items)) return $value;
+    $out = [];
+    if ($type === 'matching') {
+        foreach ($items as $i => $x) $out[] = ($opts['left'][$i] ?? 'Mục ' . ($i + 1)) . ' → ' . ($x === '' ? 'Chưa nối' : $x);
+    } else {
+        $map = array_column($opts, 'text', 'id');
+        foreach ($items as $x) $out[] = $map[$x] ?? $x;
+    }
+    return implode("\n", $out);
+}
 $api = isset($_GET['api']);
 $file = null;
 header('Cache-Control: no-store');
@@ -67,6 +83,11 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Thi chính thức · IELTS Pathway</title>
 <style>
+    summary { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #1754c8; color: white; font-weight: 600; cursor: pointer }
+    .q { margin-top: 10px; padding: 14px; border-left: 5px solid; border-radius: 8px; overflow-wrap: anywhere }
+    .q div { white-space: pre-wrap; margin-top: 6px }
+    .q.right { border-color: #15803d; background: #f0fdf4 }
+    .q.wrong { border-color: #b42318; background: #fef3f2 }
     * {
         box-sizing: border-box
     }
@@ -270,12 +291,40 @@ try {
         <section>
             <h2><?= $a['status'] === 'graded' ? 'Đã chấm' : 'Chờ giảng viên chấm' ?></h2>
             <p>Đã khóa bài lúc <?= h($a['submitted_at']) ?> (giờ Việt Nam)</p>
+            <?php $showAnswers = $a['submitted_at'] !== null; // Điều kiện mở đáp án ?>
             <?php foreach (MINUTES as $s => $m):
                 $r = one("SELECT COUNT(*) total, COUNT(COALESCE(answer,audio_path)) done FROM attempt_answers JOIN attempt_questions USING(attempt_id,question_id) WHERE attempt_id=? AND skill=?", $id, $s);
                 $g = one('SELECT * FROM grades WHERE attempt_id=? AND skill=?', $id, $s); ?>
                 <article><b><?= ucfirst($s) ?></b> · Đã trả lời <?= $r['done'] . '/' . $r['total'] ?> ·
                     <?= isset($g['correct_count']) ? 'Đúng ' . (int)$g['correct_count'] . '/20' : (isset($g['band']) ? 'Band ' . h($g['band']) : 'Chờ chấm') ?>
                     <p><?= nl2br(h($g['feedback'] ?? '')) ?></p>
+                    <?php // Chỉ Listening, Reading và chỉ khi bài đã nộp mới gửi đáp án ra trình duyệt.
+                    if ($showAnswers && in_array($s, ['listening', 'reading'], true)):
+                        $review = rows('SELECT q.question_type type, q.content_snapshot prompt, q.options_snapshot opts,
+                                q.correct_answer_snapshot correct, q.explanation_snapshot explanation, x.answer
+                            FROM attempt_questions q JOIN attempt_answers x USING(attempt_id,question_id)
+                            WHERE q.attempt_id=? AND q.skill=? ORDER BY q.position', $id, $s); ?>
+                        <details>
+                            <summary>Xem đáp án <?= ucfirst($s) ?></summary>
+                            <?php foreach ($review as $n => $q):
+                                $opts = json_decode($q['opts'] ?? '[]', true) ?: [];
+                                $empty = $q['answer'] === null;
+                                // So sánh giống hệt hàm scoreExam() để khớp với số câu đúng.
+                                $ok = !$empty && ($q['type'] === 'fill_blank'
+                                    ? strcasecmp(trim($q['answer']), trim($q['correct'])) === 0
+                                    : $q['answer'] === $q['correct']); ?>
+                                <div class="q <?= $ok ? 'right' : 'wrong' ?>">
+                                    <b>Câu <?= $n + 1 ?>: <?= $ok ? '✓ Đúng' : ($empty ? '✗ Chưa trả lời' : '✗ Sai') ?></b>
+                                    <div><?= h($q['prompt']) ?></div>
+                                    <div>Bạn chọn: <b><?= h(answerText($q['type'], $q['answer'], $opts)) ?></b></div>
+                                    <div>Đáp án đúng: <b><?= h(answerText($q['type'], $q['correct'], $opts)) ?></b></div>
+                                    <?php if (trim((string)$q['explanation']) !== ''): ?>
+                                        <div>Giải thích: <?= h($q['explanation']) ?></div>
+                                    <?php endif ?>
+                                </div>
+                            <?php endforeach ?>
+                        </details>
+                    <?php endif ?>
                 </article>
             <?php endforeach ?>
             <a href="kiThi.php">Kỳ thi của tôi</a>

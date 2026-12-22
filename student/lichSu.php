@@ -12,6 +12,60 @@ if (($_SESSION['role'] ?? '') !== 'student') {
 }
 
 $ho_ten = $_SESSION['ho_ten'] ?? 'Thí sinh';
+$uid = (int) $_SESSION['user_id'];
+
+function h(mixed $v): string {
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+date_default_timezone_set('Asia/Ho_Chi_Minh');
+$history = [];
+$error = '';
+
+try {
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    require_once __DIR__ . '/../database.php';
+    $con->set_charset('utf8mb4');
+    $con->query("SET time_zone='+07:00'");
+
+    // Chỉ lấy điểm đã công bố (cùng điều kiện với ketQua.php).
+    $columns = array_column($con->query('SHOW COLUMNS FROM grades')->fetch_all(MYSQLI_ASSOC), 'Field');
+    $published = 'g.graded_at IS NOT NULL AND g.graded_at <= NOW()';
+    foreach (['published_at', 'released_at'] as $c) {
+        if (in_array($c, $columns, true)) $published .= " AND g.$c <= NOW()";
+    }
+    foreach (['is_published', 'is_released'] as $c) {
+        if (in_array($c, $columns, true)) $published .= " AND g.$c = 1";
+    }
+    if (in_array('status', $columns, true)) $published .= " AND g.status IN ('published','released')";
+
+    // Mỗi lượt thi có nhiều dòng điểm (mỗi kỹ năng một dòng) nên dùng LEFT JOIN.
+    $stmt = $con->prepare("SELECT a.id, a.session_id, a.ended_at, a.submitted_at,
+               es.title AS session_title, e.title AS exam_title,
+               g.skill, g.band, g.correct_count, g.question_count
+        FROM attempts a
+        LEFT JOIN exam_sessions es ON es.id = a.session_id
+        LEFT JOIN exams e ON e.id = a.exam_id
+        LEFT JOIN grades g ON g.attempt_id = a.id AND $published
+        WHERE a.user_id = ?
+          AND (a.session_id IS NOT NULL OR a.exam_id IS NOT NULL OR a.attempt_type = 2)
+          AND a.submitted_at IS NOT NULL
+          AND a.status NOT IN ('in_progress','draft','cancelled','canceled','void')
+        ORDER BY COALESCE(a.ended_at, a.submitted_at) DESC, a.id DESC, g.graded_at DESC, g.id DESC");
+    $stmt->bind_param('i', $uid);
+    $stmt->execute();
+
+    // Gom các dòng điểm về đúng lượt thi.
+    foreach ($stmt->get_result() as $row) {
+        $id = (int) $row['id'];
+        $history[$id] ??= $row + ['grades' => []];
+        if ($row['skill'] !== null) $history[$id]['grades'][$row['skill']] ??= $row; // giữ điểm mới nhất
+    }
+} catch (mysqli_sql_exception $e) {
+    error_log('lichSu: ' . $e->getMessage());
+    http_response_code(503);
+    $error = 'Chưa tải được lịch sử bài thi. Vui lòng thử lại sau.';
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -85,6 +139,8 @@ td{color:#52617a}
 .cards{grid-template-columns:1fr}.info-grid{grid-template-columns:1fr}
 }
 
+.line{margin-top:5px;white-space:nowrap}
+td{vertical-align:top}
 </style>
 </head>
 <body>
@@ -142,6 +198,9 @@ td{color:#52617a}
                             </tr>
                         </thead>
                         <tbody>
+<?php if ($error !== ''): ?>
+                            <tr><td colspan="6" role="alert"><?= h($error) ?></td></tr>
+<?php elseif (!$history): ?>
                             <tr>
                                 <td colspan="6">
                                     <div class="empty">
@@ -150,22 +209,38 @@ td{color:#52617a}
                                     </div>
                                 </td>
                             </tr>
+<?php else: foreach ($history as $id => $a):
+    $time = strtotime((string) ($a['ended_at'] ?: $a['submitted_at']));
+    $grades = $a['grades'];
+?>
+                            <tr>
+                                <td><strong><?= h($a['session_title'] ?: ($a['exam_title'] ?: 'Kỳ thi chính thức')) ?></strong></td>
+                                <td><?= $a['session_id'] !== null ? sprintf('CA-%04d', $a['session_id']) : '—' ?></td>
+                                <td><?= sprintf('DT-%06d', $id) ?></td>
+                                <td><?= $time ? date('d/m/Y H:i', $time) : '—' ?></td>
+                                <td>
+                                    <span class="status pending">Đã nộp</span>
+                                    <?php foreach (['writing' => 'Writing', 'speaking' => 'Speaking'] as $k => $label):
+                                        $graded = is_numeric($grades[$k]['band'] ?? null); ?>
+                                        <div class="line"><span class="status <?= $graded ? 'done' : 'wait' ?>"><?= $label ?>: <?= $graded ? 'Đã chấm' : 'Chờ chấm' ?></span></div>
+                                    <?php endforeach; ?>
+                                </td>
+                                <td>
+                                    <?php foreach (['listening' => 'Listening', 'reading' => 'Reading', 'writing' => 'Writing', 'speaking' => 'Speaking'] as $k => $label):
+                                        $g = $grades[$k] ?? [];
+                                        if (is_numeric($g['band'] ?? null)) $text = 'Band ' . number_format((float) $g['band'], 1);
+                                        elseif (isset($g['correct_count'], $g['question_count'])) $text = (int) $g['correct_count'] . '/' . (int) $g['question_count'] . ' câu đúng';
+                                        else $text = '—'; ?>
+                                        <div class="line"><?= $label ?>: <strong><?= $text ?></strong></div>
+                                    <?php endforeach; ?>
+                                    <a class="action-link" href="ketQua.php?attempt_id=<?= $id ?>">Xem điểm &amp; nhận xét</a>
+                                </td>
+                            </tr>
+<?php endforeach; endif; ?>
                         </tbody>
                     </table>
                 </div>
             </section>
-
-            <section class="panel" style="margin-top:16px">
-                <h2>Thông tin khi xem lại bài thi</h2>
-                <ul class="info-list">
-                    <li>Thông tin kỳ thi và mã dự thi của từng lượt.</li>
-                    <li>Trạng thái nộp bài và kết quả sơ bộ của Listening, Reading.</li>
-                    <li>Trạng thái chờ chấm hoặc đã chấm của Writing, Speaking.</li>
-                    <li>Điểm và nhận xét của giảng viên sau khi được công bố.</li>
-                </ul>
-            </section>
-
-
             <a class="back-link" href="../home.php">← Quay về trang chủ</a>
         </div>
     </main>
