@@ -192,7 +192,12 @@ function enterExam($uid, $sid)
     return $id;
 }
 function scoreExam($id)
-{
+{   
+    $bands = [
+        0.0, 1.0, 2.0, 2.5, 3.0, 3.5, 4.0,
+        4.5, 5.0, 5.5, 5.5, 5.5, 6.0, 6.5,
+        6.5, 7.0, 7.5, 7.5, 8.0, 8.5, 9.0
+    ];
     foreach (['listening', 'reading'] as $skill) {
         $count = 0;
         foreach (rows('SELECT question_type t,correct_answer_snapshot c,answer FROM attempt_questions JOIN attempt_answers USING(attempt_id,question_id) WHERE attempt_id=? AND skill=?', $id, $skill) as $r) {
@@ -200,7 +205,7 @@ function scoreExam($id)
             if ($r['t'] === 'fill_blank') $count += strcasecmp(trim($r['answer']), trim($r['c'])) === 0;
             else $count += ($r['answer'] === $r['c']);
         }
-        sqlx('INSERT INTO grades(attempt_id,skill,correct_count,question_count,graded_at) VALUES(?,?,?,20,NOW())', $id, $skill, $count);
+        sqlx('INSERT INTO grades(attempt_id,skill,correct_count,question_count,band,graded_at) VALUES(?,?,?,20,?,NOW())', $id, $skill, $count, $bands[$count]);
     }
 }
 // Gọi trong transaction. Khóa cùng một hàng cho cả lưu, chuyển phần và cron.
