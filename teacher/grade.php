@@ -51,8 +51,9 @@ if (!$attemptId || !is_string($skill) || !isset($skills[$skill])) {
             JOIN attempt_sections s ON s.attempt_id = a.id AND s.skill = ?
             LEFT JOIN exams e ON e.id = a.exam_id
             LEFT JOIN exam_sessions es ON es.id = a.session_id
-            WHERE a.id = ? AND a.submitted_at IS NOT NULL AND ((a.session_id IS NULL AND a.exam_id IS NULL) OR e.created_by = ?)");
-        $stmt->bind_param('sii', $skill, $attemptId, $teacherId);
+            WHERE a.id = ? AND a.submitted_at IS NOT NULL");
+
+        $stmt->bind_param('si', $skill, $attemptId);
         $stmt->execute();
         $attempt = $stmt->get_result()->fetch_assoc();
         if (!$attempt) {

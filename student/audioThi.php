@@ -15,7 +15,7 @@ if (!$attempt) {
 }
 $official = $attempt['session_id'] !== null || $attempt['exam_id'] !== null;
 if ($teacher) {
-    $allowed = $attempt['submitted_at'] && (!$official || $attempt['created_by'] == $uid);
+    $allowed = $attempt['submitted_at'] !== null;
 } else {
     $allowed = $attempt['user_id'] == $uid;
 }
