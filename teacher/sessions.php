@@ -1,14 +1,14 @@
 <?php
 session_start();
+require_once __DIR__ . '/../database.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/../database.php';
 
-function h($value){
+function h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
@@ -17,7 +17,6 @@ $now = new DateTimeImmutable('now', $timezone);
 // Thời lượng mô phỏng tính theo phút. Dùng cùng cấu hình khi viết phần làm bài.
 $sectionMinutes = ['listening' => 40, 'reading' => 40, 'writing' => 60, 'speaking' => 15];
 $duration = array_sum($sectionMinutes);
-$_SESSION['session_create_token'] ??= bin2hex(random_bytes(32));
 $success = $_SESSION['session_create_success'] ?? '';
 $cancelError = $_SESSION['session_cancel_error'] ?? '';
 unset($_SESSION['session_create_success'], $_SESSION['session_cancel_error']);
@@ -35,9 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         'options' => ['min_range' => 1]
     ]);
 
-    if (!is_string($token) || !hash_equals($_SESSION['session_create_token'], $token)) {
-        $_SESSION['session_cancel_error'] = 'Phiên gửi đã hết hạn. Vui lòng thử lại.';
-    } elseif (!$sessionId) {
+    if (!$sessionId) {
         $_SESSION['session_cancel_error'] = 'Mã ca thi không hợp lệ.';
     } else {
         try {
@@ -78,9 +75,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'min_range' => 1, 'max_range' => 2147483647
     ]]);
 
-    if (!is_string($token) || !hash_equals($_SESSION['session_create_token'], $token)) {
-        $errors[] = 'Phiên gửi đã hết hạn. Hãy lưu lại từ biểu mẫu này.';
-    }
     if ($title === '' || mb_strlen($title, 'UTF-8') > 150) {
         $errors[] = 'Tên ca thi cần từ 1 đến 150 ký tự.';
     }
@@ -104,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $stmt->bind_param('ssssi', $title, $startAt, $entryDeadlineAt, $endAt, $capacity);
             $stmt->execute();
-            unset($_SESSION['session_create_token']);
             $_SESSION['session_create_success'] = 'Đã tạo ca thi.';
             header('Location: sessions.php', true, 303);
             exit;
@@ -239,7 +232,6 @@ tbody tr:hover { background:#f8faff; }
           </ul>
         <?php endif; ?>
         <form method="post" action="sessions.php#tao-ca">
-          <input type="hidden" name="token" value="<?= h($_SESSION['session_create_token']) ?>">
           <div class="form-fields">
             <label>Tên ca thi <input name="title" maxlength="150" value="<?= h($title) ?>" required></label>
             <label>Giờ mở ca (Việt Nam) <input type="datetime-local" name="started_at" value="<?= h($startInput) ?>" required></label>
@@ -294,7 +286,6 @@ tbody tr:hover { background:#f8faff; }
                     <form class="cancel-form" method="post" action="sessions.php#official"
                           onsubmit="return confirm('Hủy ca thi này? Thí sinh đã đăng ký sẽ thấy thông báo trong Kỳ thi của tôi.')">
                       <input type="hidden" name="action" value="cancel_session">
-                      <input type="hidden" name="token" value="<?= h($_SESSION['session_create_token']) ?>">
                       <input type="hidden" name="session_id" value="<?= (int) $item['id'] ?>">
                       <button type="submit" class="btn cancel-btn">Xóa ca thi</button>
                     </form>

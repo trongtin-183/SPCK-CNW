@@ -1,12 +1,12 @@
 <?php
 session_start();
+require_once __DIR__ . '/../database.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
     header('Location: ../index.php');
     exit;
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/../database.php';
 
 function h($value){
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -15,7 +15,6 @@ function h($value){
 $teacherId = (int) $_SESSION['user_id'];
 $teacher = null;
 $errors = [];
-$_SESSION['profile_token'] ??= bin2hex(random_bytes(32));
 $success = $_SESSION['profile_success'] ?? '';
 unset($_SESSION['profile_success']);
 
@@ -27,19 +26,15 @@ try {
     $teacher = $stmt->get_result()->fetch_assoc();
 
     if ($teacher && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        $token = $_POST['token'] ?? '';
         $current = is_string($_POST['current_password'] ?? null) ? $_POST['current_password'] : '';
         $new = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
         $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
-        if (!is_string($token) || !hash_equals($_SESSION['profile_token'], $token)) {
-            $errors['form'] = 'Phiên gửi biểu mẫu đã hết hạn. Vui lòng nhập lại.';
-        }
         if ($current === '' || str_contains($current, "\0") || !password_verify($current, $teacher['password'])) {
             $errors['current_password'] = 'Mật khẩu hiện tại chưa đúng.';
         }
-        if (mb_strlen($new, 'UTF-8') < 8 || strlen($new) > 72 || str_contains($new, "\0")) {
-            $errors['new_password'] = 'Dùng ít nhất 8 ký tự và tối đa 72 byte.';
+        if (mb_strlen($new, 'UTF-8') < 8) {
+            $errors['new_password'] = 'Dùng ít nhất 8 ký tự.';
         } elseif (!isset($errors['form']) && !isset($errors['current_password'])
             && password_verify($new, $teacher['password'])) {
             $errors['new_password'] = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
@@ -56,7 +51,6 @@ try {
             $stmt->execute();
             if ($stmt->affected_rows === 1) {
                 session_regenerate_id(true);
-                unset($_SESSION['profile_token']);
                 $_SESSION['profile_success'] = 'Đã đổi mật khẩu.';
                 header('Location: profile.php', true, 303);
                 exit;
@@ -177,7 +171,6 @@ input[aria-invalid=true] { border-color:#af3450; }
         <details class="card" <?= $errors ? 'open' : '' ?>>
           <summary>Đổi mật khẩu</summary>
           <form method="post" action="profile.php">
-            <input type="hidden" name="token" value="<?= h($_SESSION['profile_token']) ?>">
             <?php
             $fields = [
                 'current_password' => ['Mật khẩu hiện tại', 'current-password'],
