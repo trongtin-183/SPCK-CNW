@@ -63,14 +63,37 @@ $examTimezone = new DateTimeZone('Asia/Ho_Chi_Minh');
 $flashMessage = ''; //biến thông báo
 $flashType = 'success';
 if ($role === 'student') {
+    $studentId = $_SESSION['user_id'];
+    if ((!is_int($studentId) && !is_string($studentId)) || trim((string) $studentId) === '') {
+        exit('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.');
+    }
+    $studentId = (string) $studentId;
+    $check = $con->prepare("SELECT id FROM users WHERE id = ? AND role = 'student'");
+    $check->bind_param('s', $studentId);
+    $check->execute();
+    $account = $check->get_result()->fetch_assoc();
+    $check->close();
+    if (!$account || (string) $account['id'] !== $studentId) {
+        exit('Không tìm thấy tài khoản thí sinh khớp với phiên hiện tại. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.');
+    }
     // Xử lý đăng ký ca thi
     if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($_POST['register_session_id'])) {
         $sessionId = (int) $_POST['register_session_id'];
-        $studentId = (int) $_SESSION['user_id'];
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         try {
             // BƯỚC 1: Bắt đầu giao dịch với database
             $con->begin_transaction();
-            if (!is_string($_POST['csrf']??null) || !hash_equals($_SESSION['exam_csrf'],$_POST['csrf'])) throw new Exception('Tải lại trang để đăng ký.');
+            if (!is_string($_POST['csrf'] ?? null) || !hash_equals($_SESSION['exam_csrf'], $_POST['csrf'])) throw new DomainException('Tải lại trang để đăng ký.');
+            // Xử lý lần lượt các yêu cầu đăng ký của cùng một thí sinh.
+            $stmt = $con->prepare("SELECT id FROM users WHERE id = ? AND role = 'student' FOR UPDATE");
+            $stmt->bind_param("s", $studentId);
+            $stmt->execute();
+            $student = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!$student) {
+                throw new DomainException('Tài khoản thí sinh không còn hợp lệ. Vui lòng đăng nhập lại.');
+            }
+
             // BƯỚC 2: Kiểm tra ca thi có tồn tại không
             $sql = "SELECT * FROM exam_sessions WHERE id = ? FOR UPDATE";
             $stmt = $con->prepare($sql);
@@ -89,30 +112,64 @@ if ($role === 'student') {
             // BƯỚC 3: Kiểm tra trạng thái và giờ kết thúc của ca thi
             $status = strtolower(trim((string) $session['status']));
             if (in_array($status, ['cancelled', 'canceled'], true)) {
-                throw new Exception('Ca thi đã bị hủy.');
+                throw new DomainException('Ca thi đã bị hủy.');
             }
 
             $endTime = new DateTimeImmutable($session['ended_at'], $examTimezone);
             $currentTime = new DateTimeImmutable('now', $examTimezone);
-            if ($currentTime >= (new DateTimeImmutable($session['started_at'],$examTimezone))->modify('+10 minutes')) throw new Exception('Đã hết hạn vào thi.');
+            if ($currentTime >= (new DateTimeImmutable($session['started_at'], $examTimezone))->modify('+10 minutes')) throw new DomainException('Đã hết hạn vào thi.');
             if (in_array($status, ['closed', 'ended', 'completed'], true) || $endTime <= $currentTime) {
-                throw new Exception('Ca thi đã kết thúc hoặc đóng đăng ký.');
+                throw new DomainException('Ca thi đã kết thúc hoặc đóng đăng ký.');
             }
 
             // BƯỚC 4: Kiểm tra thí sinh đã đăng ký chưa
             $sql = "SELECT * FROM exam_session_registrations WHERE session_id = ? AND user_id = ?";
 
             $stmt = $con->prepare($sql);
-            $stmt->bind_param("ii", $sessionId, $studentId);
+            $stmt->bind_param("is", $sessionId, $studentId);
             $stmt->execute();
             $result = $stmt->get_result();
 
             if ($result->num_rows > 0) {
-                throw new Exception("Bạn đã đăng ký ca thi này rồi.");
+                throw new DomainException("Bạn đã đăng ký ca thi này rồi.");
             }
 
             $stmt->close();
 
+
+            // Hai ca liền nhau được phép có chung mốc kết thúc và bắt đầu.
+            $sql = "SELECT es.title, es.started_at, es.ended_at
+        FROM exam_session_registrations r
+        JOIN exam_sessions es ON es.id = r.session_id
+        WHERE r.user_id = ?
+          AND es.started_at < ?
+          AND es.ended_at > ?
+          AND LOWER(TRIM(COALESCE(es.status, '')))
+              NOT IN ('cancelled', 'canceled')
+          AND NOT EXISTS (
+              SELECT 1
+              FROM attempts a
+              WHERE a.session_id = es.id
+                AND a.user_id = r.user_id
+                AND a.submitted_at IS NOT NULL
+          )
+        LIMIT 1";
+            $stmt = $con->prepare($sql);
+            $stmt->bind_param("sss", $studentId, $session['ended_at'], $session['started_at']);
+            $stmt->execute();
+            $conflict = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if ($conflict) {
+                $from = new DateTimeImmutable($conflict['started_at'], $examTimezone);
+                $to = new DateTimeImmutable($conflict['ended_at'], $examTimezone);
+                throw new DomainException(sprintf(
+                    'Không thể đăng ký vì trùng thời gian với ca thi “%s” bạn đã đăng ký (từ %s đến %s).',
+                    $conflict['title'],
+                    $from->format('H:i d/m/Y'),
+                    $to->format('H:i d/m/Y')
+                ));
+            }
 
             // BƯỚC 5: Đếm số người đã đăng ký ca thi
             $sql = "SELECT COUNT(*) AS total
@@ -131,7 +188,7 @@ if ($role === 'student') {
 
             // BƯỚC 6: Kiểm tra ca thi còn chỗ không
             if ($registered >= $session['capacity']) {
-                throw new Exception("Ca thi đã đủ số lượng thí sinh.");
+                throw new DomainException("Ca thi đã đủ số lượng thí sinh.");
             }
 
 
@@ -141,7 +198,7 @@ if ($role === 'student') {
             VALUES (?, ?, NOW())";
 
             $stmt = $con->prepare($sql);
-            $stmt->bind_param("ii", $sessionId, $studentId);
+            $stmt->bind_param("is", $sessionId, $studentId);
             $stmt->execute();
             $stmt->close();
 
@@ -154,7 +211,12 @@ if ($role === 'student') {
             // Nếu có lỗi thì hủy giao dịch
             $con->rollback();
             // Lưu thông báo lỗi
-            $_SESSION['flash_message'] = $e->getMessage();
+            if ($e instanceof DomainException) {
+                $_SESSION['flash_message'] = $e->getMessage();
+            } else {
+                error_log('register_session: ' . $e->getMessage());
+                $_SESSION['flash_message'] = 'Không thể đăng ký ca thi. Vui lòng thử lại hoặc liên hệ quản trị viên.';
+            }
             $_SESSION['flash_type'] = 'error';
         }
 
@@ -195,9 +257,8 @@ if ($role === 'student') {
     ";
 
     $stmt = $con->prepare($sqlExams);
-    $studentId = (int) $_SESSION['user_id'];
 
-    $stmt->bind_param("i", $studentId);
+    $stmt->bind_param("s", $studentId);
     $stmt->execute();
     $resultExams = $stmt->get_result();
 
@@ -1188,7 +1249,7 @@ if (isset($_SESSION['flash_message'])) {
             </main>
         </div>
 
-    <!-- ===== GIAO DIỆN TRANG GIÁO VIÊN ===== -->
+        <!-- ===== GIAO DIỆN TRANG GIÁO VIÊN ===== -->
     <?php elseif ($role === 'teacher'): ?>
         <div class="layout">
             <aside class="sidebar">
@@ -1244,7 +1305,7 @@ if (isset($_SESSION['flash_message'])) {
             </main>
         </div>
 
-    <!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== -->
+        <!-- ===== GIAO DIỆN TRANG CHỦ THÍ SINH ===== -->
     <?php elseif ($role === 'student'): ?>
         <div class="layout">
             <aside class="sidebar">
@@ -1408,5 +1469,4 @@ if (isset($_SESSION['flash_message'])) {
     <?php endif; ?>
 
 </body>
-
 </html>
