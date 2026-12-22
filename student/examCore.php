@@ -170,6 +170,7 @@ function enterExam($uid, $sid)
                     $tmp = tempnam(privateDir(), 'mp3');
                     checkExam(copy($src, $tmp) && (rename($tmp, $audio) || is_file($audio)), 'Không thể sao lưu MP3.');
                 }
+                $audio = basename($audio); // Chỉ lưu tên của bản sao đề trên máy chủ.
             }
             sqlx('INSERT INTO attempt_materials(attempt_id,skill,part_no,material_id,content_snapshot,audio_path_snapshot) VALUES(?,?,?,?,?,?)', $id, $q['skill'], $q['part'], $q['material_id'], $q['skill'] === 'reading' ? $q['passage'] : '', $audio);
         }
@@ -264,17 +265,7 @@ function normalizeAnswer($q, $v)
 }
 // WAV PCM mono 16 kHz, 16 bit. Kiểm tra độ dài thật bằng số mẫu.
 require_once __DIR__.'/audioStorage.php';
-// Kho nháp có cùng đường dẫn khi chạy bằng web hoặc tác vụ CLI chốt ca.
-function draftDir() {
-    $parent = dirname(__DIR__,2);
-    if (in_array(strtolower(basename($parent)), ['www','htdocs','public_html'],true)) $parent=dirname($parent);
-    $dir = (getenv('EXAM_AUDIO_DIR') ?: $parent.'/nhom2-exam-private').'/drafts';
-    if (!is_dir($dir)) @mkdir($dir,0700,true);
-    $dir=realpath($dir);
-    $web=realpath($_SERVER['DOCUMENT_ROOT'] ?: dirname(__DIR__));
-    checkExam($dir && is_writable($dir) && !str_starts_with(strtolower($dir.DIRECTORY_SEPARATOR),strtolower($web.DIRECTORY_SEPARATOR)), 'Kiểm tra quyền ghi kho nháp bên ngoài web.');
-    return $dir;
-}
+function draftDir() { return serverDraftDirectory(); }
 function draftFile($token) {
     if (!preg_match('~^draft_[a-f0-9]{40}[.]wav$~D',(string)$token)) return null;
     $file=draftDir().DIRECTORY_SEPARATOR.$token;

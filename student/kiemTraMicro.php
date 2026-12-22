@@ -17,7 +17,7 @@ window.examMic = (() => {
         return t;
     }
     function report(e) {
-            return show(({
+        return show(({
             NotAllowedError:'Micro bị chặn. Mở quyền trang web cạnh thanh địa chỉ, chọn Micro → Cho phép và kiểm tra quyền micro của hệ điều hành.',
             NotFoundError:'Không tìm thấy micro. Hãy kết nối thiết bị đầu vào rồi thử lại.',
             NotReadableError:'Không mở được micro. Hãy kiểm tra thiết bị mặc định hoặc đóng ứng dụng đang giữ micro.',

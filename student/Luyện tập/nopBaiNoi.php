@@ -30,32 +30,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         speakingError(403, 'Lượt làm bài không hợp lệ hoặc đã nộp.');
     }
 
-    $hash = hash('sha256', $token);
     require_once __DIR__.'/../audioStorage.php';
+    try {
+        $dir = serverDraftDirectory();
+    } catch (DomainException $e) {
+        speakingError(500, $e->getMessage());
+    }
+    $key = hash('sha256', $token);
+    $draft = $_SESSION['speaking_draft'] ?? [];
+    $active = ($draft['key'] ?? '') === $key && ($draft['uid'] ?? 0) === $uid
+        && ($draft['qid'] ?? 0) === $qid && is_file($dir.'/'.$draft['name']);
+    $version = $active ? hash('sha256', $draft['name'].'-'.$draft['size']) : '';
+    if (($_POST['version'] ?? '') !== $version) {
+        speakingError(409, 'Bản thu đã thay đổi. Hãy tải lại trang để nghe và kiểm tra.');
+    }
+
+    // Nhận lần lượt các đoạn ghi âm. Phiên PHP giữ tên và kích thước, không giữ âm thanh.
+    if (($_POST['action'] ?? '') === 'draft') {
+        $file = $_FILES['recording'] ?? [];
+        if (($file['error'] ?? -1) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) ||
+            $file['size'] < 1 || $file['size'] > 32*1024*1024) {
+            speakingError(422, 'Không nhận được bản thu. Kiểm tra giới hạn tệp của PHP.');
+        }
+        $old = $draft['name'] ?? '';
+        if (($_POST['first'] ?? '') === '1') {
+            $head = file_get_contents($file['tmp_name'], false, null, 0, 8192);
+            if (str_starts_with($head, "\x1a\x45\xdf\xa3") && str_contains($head,'webm') && str_contains($head,'A_OPUS')) {
+                $ext = 'webm';
+            } elseif (str_starts_with($head,'OggS') && str_contains($head,'OpusHead')) {
+                $ext = 'ogg';
+            } else {
+                speakingError(415,'Bản ghi không hợp lệ. Hãy dùng Chrome, Edge hoặc Firefox.');
+            }
+            $name = 'practice_'.bin2hex(random_bytes(20)).'.'.$ext;
+            if (!move_uploaded_file($file['tmp_name'], $dir.'/'.$name)) {
+                speakingError(500,'Không lưu được nháp trên máy chủ.');
+            }
+            if ($old) @unlink($dir.'/'.$old);
+            $draft = ['key'=>$key, 'uid'=>$uid, 'qid'=>$qid, 'name'=>$name, 'size'=>$file['size']];
+        } else {
+            if (!$active || $draft['size']+$file['size'] > 32*1024*1024) {
+                speakingError(422,'Thiếu bản nháp hoặc vượt 32 MB.');
+            }
+            $fp = fopen($dir.'/'.$draft['name'],'r+b');
+            if (!$fp || fseek($fp,$draft['size']) !== 0) speakingError(500,'Không mở được bản nháp.');
+            $written = fwrite($fp,file_get_contents($file['tmp_name']));
+            if ($written !== $file['size']) {
+                ftruncate($fp,$draft['size']);
+                fclose($fp);
+                speakingError(500,'Không ghi đủ dữ liệu âm thanh.');
+            }
+            fclose($fp);
+            $draft['size'] += $written;
+        }
+        $_SESSION['speaking_draft'] = $draft;
+        header('Content-Type: application/json');
+        echo json_encode(['version'=>hash('sha256', $draft['name'].'-'.$draft['size'])]);
+        exit;
+    }
+
+    // Chỉ sau khi thí sinh bấm nộp mới tạo tệp chính thức và ghi đường dẫn vào MySQL.
+    if (!$active || ($_POST['action'] ?? '') !== 'submit') speakingError(409,'Chưa có bản thu để nộp.');
     try { $folder=studentAudioDir(); }
     catch (DomainException $e) { speakingError(500,$e->getMessage()); }
-    if (isset($_POST['action']) || isset($_POST['draft_id'])) {
-        speakingError(409,'Trang đã cập nhật. Tải lại trang trước khi nộp.');
+    $source = $dir.'/'.$draft['name'];
+    $dest = $folder.'/luyen_'.bin2hex(random_bytes(20)).'.'.pathinfo($source,PATHINFO_EXTENSION);
+    if (!copy($source,$dest) || filesize($dest)!==$draft['size'] || hash_file('sha256',$source)!==hash_file('sha256',$dest)) {
+        @unlink($dest);
+        speakingError(500,'Không chuyển được bản ghi vào audioStudent. Hãy nộp lại.');
     }
-    $file = $_FILES['recording'] ?? [];
-    if (($file['error'] ?? -1) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])
-        || $file['size'] < 100 || $file['size'] > 32*1024*1024) {
-        speakingError(422, 'Không nhận được bản ghi hợp lệ. Kiểm tra giới hạn tải lên trong php.ini (tối đa 32 MB).');
-    }
-    $head = file_get_contents($file['tmp_name'], false, null, 0, 8192);
-    if (str_starts_with($head, "\x1a\x45\xdf\xa3") && str_contains($head,'webm') && str_contains($head,'A_OPUS')) {
-        $ext = 'webm';
-    } elseif (str_starts_with($head, 'OggS') && str_contains($head,'OpusHead')) {
-        $ext = 'ogg';
-    } else {
-        speakingError(415, 'Hãy ghi âm bằng Chrome, Edge hoặc Firefox (WebM/Ogg Opus).');
-    }
-    $name='luyen_' . bin2hex(random_bytes(20)) . '.' . $ext;
-    $dest=$folder.DIRECTORY_SEPARATOR.$name;
-    if (!move_uploaded_file($file['tmp_name'],$dest)) {
-        speakingError(500,'Không ghi được bản thu vào audioStudent. Hãy thử lại.');
-    }
-    $path=studentRelativePath($dest);
+    $path = studentRelativePath($dest);
     $inTransaction=false;
     $committing=false;
     try {
@@ -81,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare("
             INSERT INTO attempt_sections
                 (attempt_id, skill, duration_minutes, started_at, ended_at, submitted_at)
-            VALUES (?, 'speaking', 40, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)
+            VALUES (?, 'speaking', 15, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)
         ");
         $stmt->bind_param("iiii", $id, $start, $end, $end);
         $stmt->execute();
@@ -107,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $committing=true;
         $conn->commit();
     } catch (Throwable $error) {
-        // Nếu chưa gửi COMMIT, trình duyệt còn bản nháp để nộp lại.
+        // Nếu chưa gửi COMMIT, máy chủ còn bản nháp để nộp lại.
         if (!$committing) @unlink($dest);
         if ($inTransaction) {
             try { $conn->rollback(); } catch (Throwable $ignored) {}
@@ -116,10 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         speakingError(500, 'Chưa xác nhận được việc lưu bài. Hãy kiểm tra kết nối và nhật ký lỗi PHP.');
     }
 
-    $_SESSION['speaking_receipt'] = [
-        'user' => $uid, 'id' => $id,
-        'key' => $hash
-    ];
+    @unlink($source);
+    unset($_SESSION['speaking_draft']);
+    $_SESSION['speaking_receipt'] = ['user'=>$uid, 'id'=>$id];
     unset($_SESSION['practice_audio'], $_SESSION['speaking_question_id'], $_SESSION['speaking_topic_id'],
           $_SESSION['speaking_start_time'], $_SESSION['speaking_token'], $_SESSION['speaking_owner']);
     header('Location: nopBaiNoi.php', true, 303);
@@ -143,12 +186,4 @@ if (!$receipt || $receipt['user'] !== $uid) {
     <p>Trạng thái khi nộp <strong>Chờ giảng viên chấm</strong></p>
     <a href="S.php">Quay lại danh sách chủ đề</a>
 </main>
-<script>
-const req = indexedDB.open('SpeakingPractice', 1);
-req.onupgradeneeded = () => req.result.createObjectStore('clips');
-req.onsuccess = () => {
-    const tx = req.result.transaction('clips','readwrite');
-    tx.objectStore('clips').delete(IDBKeyRange.bound([<?= json_encode($receipt['key']) ?>,0], [<?= json_encode($receipt['key']) ?>,Number.MAX_SAFE_INTEGER]));
-};
-</script>
 </html>

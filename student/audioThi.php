@@ -1,58 +1,52 @@
 <?php
-require __DIR__ . '/examCore.php';
+require __DIR__.'/examCore.php';
+require_once __DIR__.'/audioStorage.php';
+
 $uid = authExam(['student', 'teacher']);
 $id = (int)($_GET['id'] ?? 0);
-$a = one('SELECT a.*,e.created_by FROM attempts a LEFT JOIN exams e ON a.exam_id=e.id WHERE a.id=?', $id);
 $teacher = $_SESSION['role'] === 'teacher';
-if (!$a || ($teacher ? ((($a['session_id'] !== null || $a['exam_id'] !== null) && $a['created_by'] != $uid) || !$a['submitted_at']) : $a['user_id'] != $uid)) {
+$attempt = one('SELECT a.*, e.created_by FROM attempts a
+    LEFT JOIN exams e ON e.id=a.exam_id WHERE a.id=?', $id);
+
+// Thí sinh chỉ nghe bài của mình. Giảng viên chỉ mở bài đã nộp và được phân quyền.
+if (!$attempt) {
+    http_response_code(404);
+    exit;
+}
+$official = $attempt['session_id'] !== null || $attempt['exam_id'] !== null;
+if ($teacher) {
+    $allowed = $attempt['submitted_at'] && (!$official || $attempt['created_by'] == $uid);
+} else {
+    $allowed = $attempt['user_id'] == $uid;
+}
+if (!$allowed) {
     http_response_code(403);
     exit;
 }
-$mp3 = isset($_GET['part']);
-if ($mp3) {
-    $state = tx(fn() => advance($id, $uid));
-    if (($state['skill'] ?? '') !== 'listening') {
-        http_response_code(403);
+// Listening chính thức. Chỉ lấy bản sao của đề đã cấp.
+if (isset($_GET['part'])) {
+    if ($teacher) { http_response_code(403); exit; }
+    $current = tx(fn() => advance($id, $uid));
+    if (($current['skill'] ?? '') !== 'listening') { http_response_code(403); exit; }
+    $material = one("SELECT audio_path_snapshot FROM attempt_materials
+        WHERE attempt_id=? AND skill='listening' AND part_no=?", $id, (int)$_GET['part']);
+    $name = basename(str_replace(chr(92), '/', $material['audio_path_snapshot'] ?? ''));
+    $folder = privateDir();
+    $path = preg_match('~^[a-f0-9]{64}[.]mp3$~D', $name) ? realpath($folder.'/'.$name) : false;
+    if (!$path || dirname($path) !== $folder || basename($path) !== $name) {
+        http_response_code(404);
         exit;
     }
-    $path = one("SELECT audio_path_snapshot path FROM attempt_materials WHERE attempt_id=? AND skill='listening' AND part_no=?", $id, (int)$_GET['part'])['path'] ?? '';
-} else {
-    $row = one("SELECT a.audio_path,a.answer FROM attempt_answers a
-        JOIN attempt_questions q USING(attempt_id,question_id)
-        WHERE a.attempt_id=? AND a.question_id=? AND q.skill='speaking'",
-        $id,(int)($_GET['q'] ?? 0));
-    $path=$row['audio_path'] ?? '';
-    $preview=(!$teacher && $a['status']==='in_progress') ? draftFile($row['answer'] ?? null) : null;
+    guiAmThanh($path);
 }
-if ($mp3) {
-    $path = $path ? realpath($path) : false;
-    if (!$path || !is_file($path) || dirname($path)!==privateDir() || strtolower(pathinfo($path,PATHINFO_EXTENSION))!=='mp3') {
-        http_response_code(404); exit;
-    }
-} else {
-    $path = $preview ?? resolveRecording($path);
-    if (!$path) { http_response_code(404); exit; }
+// Speaking luyện tập và thi. Đường dẫn do máy chủ đọc từ MySQL.
+$row = one("SELECT a.audio_path, a.answer FROM attempt_answers a
+    JOIN attempt_questions q USING(attempt_id,question_id)
+    WHERE a.attempt_id=? AND a.question_id=? AND q.skill='speaking'",
+    $id, (int)($_GET['q'] ?? 0));
+$path = playbackRecording($row['audio_path'] ?? '');
+if (!$teacher && $attempt['status'] === 'in_progress' && function_exists('draftFile')) {
+    $path = draftFile($row['answer'] ?? null) ?? $path;
 }
-$mime = ['mp3'=>'audio/mpeg','webm'=>'audio/webm','ogg'=>'audio/ogg','wav'=>'audio/wav'];
-header('X-Content-Type-Options: nosniff');
-header('Content-Type: '.$mime[strtolower(pathinfo($path,PATHINFO_EXTENSION))]);
-$size = filesize($path);
-$start = 0;
-$end = $size - 1;
-header('Cache-Control: private, no-store');
-
-header('Accept-Ranges: bytes');
-if (preg_match('/^bytes=(\d+)-(\d*)$/D', $_SERVER['HTTP_RANGE'] ?? '', $m)) {
-    $start = (int)$m[1];
-    if ($m[2] !== '') $end = min($end, (int)$m[2]);
-    if ($start > $end) {
-        http_response_code(416);
-        exit;
-    }
-    http_response_code(206);
-    header("Content-Range: bytes $start-$end/$size");
-}
-header('Content-Length: ' . ($end - $start + 1));
-$f = fopen($path, 'rb');
-fseek($f, $start);
-stream_copy_to_stream($f, fopen('php://output', 'wb'), $end - $start + 1);
+if (!$path) { http_response_code(404); exit; }
+guiAmThanh($path);

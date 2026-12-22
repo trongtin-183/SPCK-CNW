@@ -287,6 +287,7 @@ try {
         <footer><span id="info" role="status">Chỉ dữ liệu đã lưu trước hạn mới được chấm.</span>
             <button id="finish"><?= $skill === 'speaking' ? 'Nộp toàn bài' : 'Hoàn thành và chuyển phần →' ?></button>
         </footer>
+        <script src="phatAm.js?v=3"></script>
         <script type="application/json" id="model">
             <?= json_encode($model, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>
         </script> 
@@ -415,8 +416,9 @@ try {
             function audioElement(parent, url) {
                 const a = node(parent, 'audio');
                 a.controls = true;
+                a.setAttribute('controlslist','nodownload');
                 a.preload = 'metadata';
-                a.src = url;
+                if(url.startsWith('blob:')) a.src=url; else phatAm(a,url);
                 a.onerror = () => notice('Không phát được âm thanh. Kiểm tra kết nối hoặc tệp âm thanh.', true);
                 a.onplay = () => tracks.forEach(t => {
                     if (t !== a) t.pause();
@@ -530,7 +532,7 @@ try {
                     again.hidden = ok;
                     if (ok) {
                         q.recorded = 1;
-                        preview.src = remote();
+                        // Bản vừa thu đã có sẵn để nghe lại. Khi F5 mới đọc từ máy chủ.
                         blob = null;
                     } else marks.get(q.id).textContent = 'Bản mới chưa lưu. Chỉ bản đã nhận trước hạn được chấm.';
                 }
@@ -578,11 +580,14 @@ try {
                                 }
                                 blob = next;
                                 const url = URL.createObjectURL(blob);
-                                if (preview) preview.src = url;
+                                if (preview) {
+                                    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+                                    preview.src = url;
+                                }
                                 else preview = audioElement(row,url);
                                 recording = false;
                                 await upload();
-                                if (!blob) URL.revokeObjectURL(url);
+
                             } catch {
                                 mark.textContent = 'Không xử lý được âm thanh. Hãy thử ghi lại bằng Chrome hoặc Edge.';
                             } finally { reset(); }

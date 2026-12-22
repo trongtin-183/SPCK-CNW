@@ -330,7 +330,7 @@ $draftKey = 'listening_' . hash('sha256', $_SESSION['listening_token']);
             <p class="listening-info">
                 Số câu hỏi: <?= count($questions) ?>
             </p>
-            <audio id="track" controls preload="metadata" src="../../<?= e($material['audio_path']) ?>">
+            <audio id="track" controls controlslist="nodownload" preload="metadata">
                 Trình duyệt không hỗ trợ phát âm thanh.
             </audio>
             <p id="audioStatus" role="status" style="font-size:14px;color:#475569"></p>
@@ -451,6 +451,7 @@ $draftKey = 'listening_' . hash('sha256', $_SESSION['listening_token']);
 
     </div>
 
+<script src="../phatAm.js?v=3"></script>
 <script>
 const form = document.getElementById('listening');
 const clock = document.getElementById('timer');
@@ -466,19 +467,6 @@ async function restoreAudio() {
     try { position = Number(sessionStorage.getItem(audioKey)); } catch {}
     if (position > 0 && position < track.duration) {
         try {
-            if (!track.seekable.length || track.seekable.end(track.seekable.length - 1) < position) {
-                // Máy chủ không hỗ trợ Range. Tải toàn bộ MP3 khi cần tua lại.
-                audioStatus.textContent = 'Đang tải lại âm thanh để tiếp tục nghe…';
-                track.controls = false;
-                const response = await fetch(track.src);
-                if (!response.ok) throw Error();
-                const blob = await response.blob();
-                await new Promise((resolve, reject) => {
-                    track.addEventListener('loadedmetadata', resolve, {once:true});
-                    track.addEventListener('error', reject, {once:true});
-                    track.src = URL.createObjectURL(blob);
-                });
-            }
             track.currentTime = position;
             audioStatus.textContent = 'Đã khôi phục vị trí nghe. Nhấn Phát để tiếp tục.';
         } catch {
@@ -491,13 +479,8 @@ function rememberAudio() {
     if (!ready || track.seeking || track.error) return;
     try { sessionStorage.setItem(audioKey, String(track.currentTime)); } catch {}
 }
-function audioError() {
-    audioStatus.textContent = 'Không tải được âm thanh. Hãy kiểm tra tệp và đường dẫn audio_path.';
-}
-if (track.error) audioError();
-track.addEventListener('error', audioError);
-if (track.readyState >= 1) restoreAudio();
-else track.addEventListener('loadedmetadata', restoreAudio, {once:true});
+track.addEventListener('loadedmetadata', restoreAudio, {once:true});
+phatAm(track, 'audioNghe.php?id=<?= (int)$material_id ?>',audioStatus);
 track.addEventListener('play', () => audioStatus.textContent = '');
 for (const event of ['timeupdate','pause','seeked']) track.addEventListener(event, rememberAudio);
 window.addEventListener('pagehide', rememberAudio);

@@ -24,6 +24,20 @@ if (!isset($_SESSION['speaking_question_id'], $_SESSION['speaking_start_time'], 
 
 $question_id = (int)$_SESSION['speaking_question_id'];
 
+// Chỉ trình duyệt đang đăng nhập đúng lượt được mở bản nháp.
+require_once __DIR__.'/../audioStorage.php';
+$draft = $_SESSION['speaking_draft'] ?? [];
+$version = '';
+if (($draft['key'] ?? '') === hash('sha256',$_SESSION['speaking_token'])
+    && $draft['uid'] === (int)$_SESSION['user_id'] && $draft['qid'] === $question_id) {
+    $source = serverDraftDirectory().'/'.$draft['name'];
+    if (is_file($source)) $version = hash('sha256', $draft['name'].'-'.$draft['size']);
+}
+if (isset($_GET['preview'])) {
+    if (!$version || $_GET['preview'] !== $version) { http_response_code(404); exit; }
+    guiAmThanh($source);
+}
+
 // Lấy thông tin đề Speaking
 $sql = "
     SELECT
@@ -386,8 +400,6 @@ body {
 #elapsed {font:bold 34px monospace;color:#0f294d}
 #status {line-height:1.6;color:#475569;margin:18px 0}
 #player {width:100%}
-#download {display:inline-block;margin:14px 0;color:#1d4ed8}
-#download[hidden]{display:none}
 </style>
 </head>
 
@@ -470,8 +482,8 @@ body {
         <button type="button" id="record" disabled>● Ghi âm</button>
         <button type="button" id="stop" disabled>■ Dừng và nghe lại</button>
     </div>
-    <audio id="player" controls hidden></audio>
-    <a id="download" hidden>Tải bản ghi về máy</a>
+    <audio id="player" controls controlslist="nodownload" hidden></audio>
+
     <p role="status" id="status">Đang kiểm tra bản nháp…</p>
     <button type="submit" class="submit-btn" id="send" disabled>Nộp bài nói</button>
     <p><a href="S.php">← Danh sách chủ đề</a></p>
@@ -479,16 +491,15 @@ body {
 </div>
 </form>
 </div>
+<script src="../phatAm.js?v=3"></script>
 <script>
 const byId = id => document.getElementById(id);
 const form = byId('speakingForm'), rec = byId('record'), stopBtn = byId('stop');
-const player = byId('player'), save = byId('download'), send = byId('send');
-const note = byId('status'), timer = byId('timer'), elapsed = byId('elapsed');
-const key = <?= json_encode(hash('sha256', $_SESSION['speaking_token'])) ?>;
+const player = byId('player'), send = byId('send'), note = byId('status');
+const timer = byId('timer'), elapsed = byId('elapsed');
 const deadline = Date.now() + <?= (int)$remainingTime ?> * 1000;
-const range = () => IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]);
-
-let db, recorder, stream, clip, started, url, busy=false, stored=true;
+let version = <?= json_encode($version) ?>;
+let recorder, stream, started, busy = false, unsaved = null;
 const mime = window.MediaRecorder && ['audio/webm;codecs=opus','audio/ogg;codecs=opus']
     .find(t => MediaRecorder.isTypeSupported(t));
 const supported = mime && navigator.mediaDevices?.getUserMedia;
@@ -505,43 +516,28 @@ function tick() {
     }
     rec.disabled = busy || !left || !supported;
     stopBtn.disabled = recorder?.state!=='recording';
-    send.disabled = busy || !clip;
+    send.disabled = busy || (!version && !unsaved);
 }
-function preview(blob) {
-    clip=blob;
-    if (url) URL.revokeObjectURL(url);
-    player.src=save.href=url=URL.createObjectURL(blob);
-    save.download='Speaking.'+(blob.type.includes('ogg')?'ogg':'webm');
-    player.hidden=save.hidden=false;
-    rec.textContent='● Ghi lại';
+
+// Dùng chung biểu mẫu, token và phiên bản để tránh gửi nhầm bản ghi ở tab khác.
+async function request(action, chunk, first) {
+    const body = new FormData(form);
+    body.set('version',version);
+    body.set('action',action);
+    if (chunk) {
+        body.set('recording',chunk,'part');
+        body.set('first',first?'1':'0');
+    }
+    const result = await fetch(form.action,{method:'POST',body});
+    if (result.redirected && result.url.endsWith('/nopBaiNoi.php')) {
+        location.replace(result.url);
+        return;
+    }
+    if (result.redirected) throw Error('Phiên đã hết. Hãy đăng nhập lại.');
+    if (!result.ok) throw Error(new DOMParser().parseFromString(await result.text(),'text/html').body.textContent.slice(0,180));
+    version = (await result.json()).version;
 }
-function init() {
-    const open=indexedDB.open('SpeakingPractice',1);
-    open.onupgradeneeded=()=>open.result.createObjectStore('clips');
-    open.onerror=noStorage;
-    open.onsuccess=()=>{
-        db=open.result;
-        const all=db.transaction('clips').objectStore('clips').getAll(range());
-        all.onerror=noStorage;
-        all.onsuccess=()=>{
-            const rows=all.result;
-            if (rows.length) {
-                preview(new Blob(rows.map(r=>r.blob),{type:rows[0].type}));
-                elapsed.textContent=clock(rows.at(-1).seconds);
-                note.textContent='Đã khôi phục bản ghi. Hãy nghe lại trước khi nộp.';
-            } else note.textContent='Sẵn sàng ghi âm. Bản nháp được lưu trên trình duyệt này.';
-            if (!supported) note.textContent='Hãy dùng Chrome hoặc Edge qua localhost hoặc HTTPS để ghi âm.';
-            busy=false;
-            tick();
-        };
-    };
-}
-function noStorage() {
-    stored=false;
-    note.textContent='Không lưu được bản nháp. Hãy tải bản ghi về trước khi rời trang.';
-    busy=false;
-    tick();
-}
+
 function stopRecording() {
     if (recorder?.state==='recording') recorder.stop();
     stream?.getTracks().forEach(t=>t.stop());
@@ -549,7 +545,7 @@ function stopRecording() {
 }
 stopBtn.onclick=stopRecording;
 rec.onclick=async()=>{
-    if (busy || Date.now()>=deadline || (clip && !confirm('Ghi lại và thay bản thu hiện tại?'))) return;
+    if (busy || Date.now()>=deadline || ((version || unsaved) && !confirm('Thay bản thu hiện tại?'))) return;
     player.pause();
     busy=true;
     tick();
@@ -558,63 +554,75 @@ rec.onclick=async()=>{
         if (Date.now()>=deadline) throw Error();
         recorder=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:24000});
         const parts=[];
+        let queue=Promise.resolve(), failed=false;
         recorder.ondataavailable=e=>{
             if (!e.data.size) return;
-            const index=parts.push(e.data)-1;
-            if (!db) return;
-            try {
-                const tx=db.transaction('clips','readwrite');
-                const store=tx.objectStore('clips');
-                if (!index) store.delete(range());
-                store.put({blob:e.data,type:mime,seconds:Math.floor((Date.now()-started)/1000)},[key,index]);
-                tx.onabort=()=>{stored=false;note.textContent='Không lưu được nháp. Đừng tải lại trang.';};
-            } catch {stored=false;}
+            const first = parts.push(e.data)===1;
+            // Gửi đúng thứ tự. Nếu mất mạng, giữ tạm bản thu trong RAM để thử lại.
+            queue=queue.then(async()=>{
+                if (failed) return;
+                await request('draft',e.data,first);
+                note.textContent='Đang ghi âm. Máy chủ đã nhận phần vừa ghi.';
+            }).catch(()=>{
+                failed=true;
+                note.textContent='Chưa lưu được nháp. Giữ trang này để thử lại khi nộp.';
+            });
         };
         recorder.onstop=async()=>{
             stream.getTracks().forEach(t=>t.stop());
+            note.textContent='Đang hoàn tất bản thu…';
+            await queue;
             if (parts.length) {
-                preview(new Blob(parts,{type:mime}));
-                note.textContent='Đã dừng. Bản thu chưa gửi. Nhấn Nộp bài nói để tải lên và gửi giảng viên.';
+                const clip=new Blob(parts,{type:mime});
+                if (player.src.startsWith('blob:')) URL.revokeObjectURL(player.src);
+                player.src=URL.createObjectURL(clip);
+                player.hidden=false;
+                rec.textContent='● Ghi lại';
+                unsaved=failed?clip:null;
+                note.textContent=failed?'Chưa lưu xong. Nhấn Nộp bài nói để thử gửi lại.':
+                    'Đã lưu nháp trên máy chủ. Hãy nghe lại rồi nhấn Nộp bài nói.';
             } else note.textContent='Không thu được âm thanh mới.';
             busy=false;
             tick();
         };
         started=Date.now();
-        recorder.start(1000);
-        note.textContent=stored?'Đang ghi âm • Lưu nháp mỗi giây.':'Đang ghi âm • Không lưu được nháp.';
-        tick();
+        recorder.start(5000);
+        note.textContent='Đang ghi âm. Tự lưu lên máy chủ mỗi 5 giây.';
     } catch {
         stream?.getTracks().forEach(t=>t.stop());
         busy=false;
-        note.textContent=Date.now()>=deadline?'Đã hết giờ.':'Không mở được micro. Hãy kiểm tra thiết bị và quyền truy cập.';
+        note.textContent='Không mở được micro. Hãy kiểm tra thời gian, thiết bị và quyền truy cập.';
+    }
+    tick();
+};
+form.onsubmit=async e=>{
+    e.preventDefault();
+    if (busy || (!version && !unsaved) || !confirm('Nộp bản ghi này cho giảng viên?')) return;
+    busy=true;
+    tick();
+    note.textContent='Đang nộp bài…';
+    try {
+        if (unsaved) {
+            await request('draft',unsaved,true);
+            unsaved=null;
+        }
+        await request('submit');
+    } catch (err) {
+        note.textContent='Chưa xác nhận nộp bài. '+err.message;
+        busy=false;
         tick();
     }
 };
-form.addEventListener('submit',async e=>{
-    e.preventDefault();
-    if (busy || !clip || !confirm('Nộp bản ghi này cho giảng viên?')) return;
-    busy=true;
-    tick();
-    note.textContent='Đang tải bản ghi lên…';
-    const body=new FormData(form);
-    body.set('recording',clip,save.download);
-    try {
-        const result=await fetch(form.action,{method:'POST',body});
-        if (result.ok && result.redirected && result.url.endsWith('/nopBaiNoi.php')) {
-            location.replace(result.url);
-            return;
-        }
-
-        note.textContent=result.redirected?'Phiên đã hết. Hãy tải bản ghi về máy.':
-            new DOMParser().parseFromString(await result.text(),'text/html').body.textContent.slice(0,220);
-    } catch {note.textContent='Mất kết nối. Hãy giữ bản ghi và thử nộp lại.';}
-    busy=false;
-    tick();
+if (version) {
+    player.hidden=false;
+    rec.textContent='● Ghi lại';
+    phatAm(player,'lamBaiNoi.php?preview='+encodeURIComponent(version),note);
+} else note.textContent=supported?'Sẵn sàng ghi âm.':'Hãy dùng Chrome/Edge với HTTPS hoặc localhost và cho phép micro.';
+window.addEventListener('beforeunload',e=>{
+    if(recorder?.state==='recording' || unsaved) { e.preventDefault(); e.returnValue=''; }
 });
 window.addEventListener('pagehide',stopRecording);
 window.addEventListener('pageshow',e=>{if(e.persisted) location.reload();});
-busy=true;
-try {init();} catch {noStorage();}
 tick();
 setInterval(tick,250);
 setInterval(()=>fetch('lamBaiNoi.php',{method:'HEAD',cache:'no-store'}).catch(()=>{}),300000);
